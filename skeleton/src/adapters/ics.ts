@@ -10,6 +10,7 @@ export interface IcsEvent {
   duration?: number;
   rrule?: string;
   exdate?: string[];
+  status?: string;
   allDay?: boolean;
 }
 
@@ -58,7 +59,7 @@ export function parseIcs(text: string): IcsEvent[] {
       inEvent = true;
       current = {};
     } else if (baseKey === "END" && value === "VEVENT") {
-      if (current) {
+      if (current && current.status !== "CANCELLED") {
         events.push(current as IcsEvent);
       }
       current = null;
@@ -87,6 +88,8 @@ export function parseIcs(text: string): IcsEvent[] {
         if (!current.exdate) current.exdate = [];
         const dates = value.split(",").map(parseIcsDate);
         current.exdate.push(...dates);
+      } else if (baseKey === "STATUS") {
+        current.status = value.toUpperCase();
       }
     }
   }

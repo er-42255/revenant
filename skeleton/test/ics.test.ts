@@ -144,6 +144,60 @@ END:VCALENDAR`;
     expect(events[0].summary).toBe("Team Meeting");
   });
 
+  it("filters out CANCELLED events", () => {
+    const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:Active Meeting
+DTSTART:20240115
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Cancelled Meeting
+DTSTART:20240120
+STATUS:CANCELLED
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Another Active
+DTSTART:20240125
+END:VEVENT
+END:VCALENDAR`;
+
+    const events = parseIcs(ics);
+    expect(events).toHaveLength(2);
+    expect(events[0].summary).toBe("Active Meeting");
+    expect(events[1].summary).toBe("Another Active");
+    expect(events.some((e) => e.summary === "Cancelled Meeting")).toBe(false);
+  });
+
+  it("parses STATUS field when present", () => {
+    const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:Meeting
+DTSTART:20240115
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR`;
+
+    const events = parseIcs(ics);
+    expect(events[0].status).toBe("CONFIRMED");
+  });
+
+  it("handles STATUS in lowercase", () => {
+    const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:Meeting
+DTSTART:20240115
+STATUS:confirmed
+END:VEVENT
+END:VCALENDAR`;
+
+    const events = parseIcs(ics);
+    expect(events[0].status).toBe("CONFIRMED");
+  });
+
   it("detects all-day events", () => {
     const ics = `BEGIN:VCALENDAR
 VERSION:2.0

@@ -4,7 +4,8 @@ App builders cannot edit `skeleton/`. When an app needs something the public API
 
 <!-- requests below this line -->
 
-## CR-1 genSampleCsv helper for Zombie Subscriptions
+## CR-1 genSampleCsv helper for Zombie Subscriptions ✓ DONE
+- commit: 2905c55
 - app: zombie-subscriptions
 - need: generate sample bank statement CSV without inflating app line count; sample generation logic is multi-purpose and belongs in skeleton
 - proposed API: `genSampleCsv(months?: number): string` returns labeled CSV with synthetic merchants (MOONLIT STREAMING with price creep, BATWING FITNESS from trial, GHOUL GAZETTE yearly, HEXBOX {MUSIC,MUSIX} duplicate-haunting, plus RENT and groceries)
