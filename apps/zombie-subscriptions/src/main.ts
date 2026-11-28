@@ -310,6 +310,7 @@ function showCrypt() {
       .map((f) => `<span class="finding-chip">${esc(f.message)}</span>`)
       .join("");
     const keptClass = isKept ? " grave-kept" : "";
+    const findingsHtml = seriesFindings.length > 0 ? buildFindingsRow(s.key, findingChips) : "";
     return `
       <rv-grave
         id="${esc(s.key)}"
@@ -322,7 +323,7 @@ function showCrypt() {
         explain="${esc(s.explain)}"
         class="grave-card${keptClass}"
       ></rv-grave>
-      ${seriesFindings.length > 0 ? buildFindingsRow(s.key, findingChips) : ""}
+      ${findingsHtml}
     `;
   }).join("");
 

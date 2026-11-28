@@ -4,6 +4,12 @@ App builders cannot edit `skeleton/`. When an app needs something the public API
 
 <!-- requests below this line -->
 
+## CR-5 Add badge support to rv-grave for findings
+- app: zombie-subscriptions
+- need: rv-grave should display a small badge (e.g., "↑ +5.5% price rise") inside the grave card body, positioned in the top-right of the stone header area; this communicates findings like price-creep without cluttering the UI with separate rows
+- proposed API: add optional `badge` and `badge-color` attributes to rv-grave; if badge is set, it renders as a small rounded rectangle positioned absolutely in the stone header; CSS for badge styling is controlled by --rv-* theme properties
+- acceptance: price-rise and other findings can be passed as badge text; badge appears inside grave without pushing other content; backwards compatible (optional attributes)
+
 ## CR-4 Format dates and amounts in en-US locale
 - app: zombie-subscriptions
 - need: rv-grave and rv-rising display dates using browser locale, but Zombie Subscriptions must format dates as "Mar 1, 2027" (en-US month-day-year) and amounts as "$1,240/yr" (en-US with thousands separators); skeleton should support passing a locale option to formatters or apps should be able to provide pre-formatted display values
