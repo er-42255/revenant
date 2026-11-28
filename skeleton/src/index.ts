@@ -22,3 +22,4 @@ export {
   type IcsEvent,
   type ReminderEvent,
 } from "./adapters/ics";
+export { defineRevenantElements } from "./ui/index";
