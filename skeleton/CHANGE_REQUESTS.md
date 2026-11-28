@@ -15,3 +15,9 @@ App builders cannot edit `skeleton/`. When an app needs something the public API
 - need: parseIcs should skip events with STATUS:CANCELLED per RFC 5545; they are not meetings to track
 - proposed API: IcsEvent gains optional `status?: string` field; parseIcs filters out CANCELLED before returning
 - acceptance: cancelled events do not appear in parseIcs output; backward compatible (status field optional)
+
+## CR-3 Boundary check should allow @revenant/skeleton package imports
+- app: both
+- need: check-boundaries.mjs rejects "@revenant/skeleton" even though package.json exports map it to skeleton/src/index.ts
+- proposed API: update check script to allow package-name imports that resolve to skeleton/src/index.ts via exports
+- acceptance: zombie-subscriptions and poltergeist-meetings both pass the boundary check
