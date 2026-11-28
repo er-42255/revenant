@@ -8,7 +8,7 @@ const root = process.cwd();
 const skeletonPath = path.join(root, "skeleton", "src");
 const appsPath = path.join(root, "apps");
 
-// Check that apps only import from skeleton/src/index.ts
+// Check that apps only import from skeleton/src/index.ts or @revenant/skeleton
 const appDirs = fs.readdirSync(appsPath).filter((d) => {
   const p = path.join(appsPath, d);
   return fs.statSync(p).isDirectory();
@@ -36,6 +36,13 @@ for (const appDir of appDirs) {
       if (!match) continue;
 
       const importPath = match[1];
+      
+      // Allow @revenant/skeleton package imports (they resolve to skeleton/src/index.ts)
+      if (importPath === "@revenant/skeleton") {
+        continue;
+      }
+      
+      // Allow relative paths to skeleton/src/index.ts
       if (
         !importPath.endsWith("skeleton/src/index.ts") &&
         !importPath.endsWith("skeleton/src/index")
@@ -49,4 +56,4 @@ for (const appDir of appDirs) {
   }
 }
 
-console.log("✓ All app imports are from skeleton/src/index.ts");
+console.log("✓ All app imports are from skeleton/src/index.ts or @revenant/skeleton");
