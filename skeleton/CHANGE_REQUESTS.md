@@ -18,7 +18,8 @@ App builders cannot edit `skeleton/`. When an app needs something the public API
 - proposed API: IcsEvent gains optional `status?: string` field; parseIcs filters out CANCELLED before returning
 - acceptance: cancelled events do not appear in parseIcs output; backward compatible (status field optional)
 
-## CR-3 Boundary check should allow @revenant/skeleton package imports
+## CR-3 Boundary check should allow @revenant/skeleton package imports ✓ DONE
+- commit: 7970dc1
 - app: both
 - need: check-boundaries.mjs rejects "@revenant/skeleton" even though package.json exports map it to skeleton/src/index.ts
 - proposed API: update check script to allow package-name imports that resolve to skeleton/src/index.ts via exports

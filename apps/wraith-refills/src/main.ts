@@ -1,9 +1,3 @@
-/**
- * Wraith Refills — main orchestrator
- * Pharmacy refill tracker using REVENANT skeleton
- * Not medical advice.
- */
-
 import {
   defineRevenantElements,
   parseCsv,
@@ -16,285 +10,129 @@ import {
   type Series,
 } from "@revenant/skeleton";
 import { normalize } from "./normalize";
-import { rules, type Finding } from "./rules";
+import { rules } from "./rules";
 
 defineRevenantElements();
+const state = { series: [] as Series[], occurrences: [] as Occurrence[] };
+const app = () => document.querySelector("main")!;
 
-interface State {
-  occurrences: Occurrence[];
-  series: Series[];
-  today: string;
+function esc(s: string) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-const state: State = {
-  occurrences: [],
-  series: [],
-  today: new Date().toISOString().slice(0, 10),
-};
-
-function getApp(): HTMLElement {
-  return document.querySelector("main") || document.body;
+function download(text: string, name: string, type: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
 }
 
 function showDropzone() {
-  const app = getApp();
-  app.innerHTML = `
-    <section class="drop-section">
-      <header>
-        <h1>Wraith Refills</h1>
-        <p>Upload a pharmacy refill history CSV to detect medication patterns.</p>
-        <p><strong>Not medical advice.</strong> Synthetic data only.</p>
-      </header>
-      <rv-dropzone id="dz">Drop CSV or click to browse</rv-dropzone>
-      <button id="sample-btn">Try sample</button>
-    </section>
-  `;
-
-  document.querySelector<any>("#dz")?.addEventListener("rv-file", (e: any) =>
-    handleFile(e.detail.text)
-  );
-  document.getElementById("sample-btn")?.addEventListener("click", () =>
-    handleFile(genSampleCsv())
-  );
-}
-
-function genSampleCsv(): string {
-  const lines = [
-    "# SYNTHETIC SAMPLE — FICTIONAL MEDICATIONS",
-    "Date,Medication,Days Supply",
-  ];
-
-  const meds = [
-    { name: "Aspirin", interval: 90 },
-    { name: "Lisinopril", interval: 30 },
-    { name: "Metformin", interval: 60 },
-    { name: "Vitamin D", interval: 180 },
-    { name: "Ibuprofen", interval: 45 },
-  ];
-
-  let d = new Date(2025, 0, 15);
-  for (let i = 0; i < 20; i++) {
-    for (const m of meds) {
-      const days = Math.round(m.interval * (0.9 + Math.random() * 0.2));
-      lines.push(`${fmt(d)},"${m.name}",${days}`);
-      const nextFill = Math.round(m.interval * (0.8 + Math.random() * 0.4));
-      d = new Date(d.getTime() + nextFill * 24 * 60 * 60 * 1000);
-    }
-  }
-  return lines.join("\n");
-}
-
-function fmt(d: Date): string {
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const dy = String(d.getDate()).padStart(2, "0");
-  return `${m}/${dy}/${d.getFullYear()}`;
+  app().innerHTML = `<h1>Wraith Refills</h1><p>Pharmacy CSV (date, med, days)</p>
+    <p style="font-size:0.8em"><strong>Not medical advice.</strong> Fictional.</p>
+    <rv-dropzone id="dz">Drop or click</rv-dropzone><button id="s">Sample</button>`;
+  app().querySelector<any>("#dz")?.addEventListener("rv-file", (e: any) => handleFile(e.detail.text));
+  app().getElementById("s")?.addEventListener("click", () => handleFile(
+    "Date,Medication,Days Supply\n01/15/2026,Aspirin,30\n02/14/2026,Aspirin,32\n" +
+    "01/10/2026,Lisinopril,90\n04/10/2026,Lisinopril,88\n01/20/2026,Metformin,60\n" +
+    "03/20/2026,Metformin,60\n02/01/2026,Vitamin D,180\n08/30/2026,Vitamin D,175\n"
+  ));
 }
 
 function handleFile(text: string) {
   try {
     const rows = parseCsv(text);
-    if (rows.length < 2) throw new Error("No data");
-    showMapping(rows);
-  } catch (e) {
-    getApp().innerHTML =
-      `<p>Error: ${esc(String(e))}</p><button id="back">← Try again</button>`;
-    document.getElementById("back")?.addEventListener("click", showDropzone);
-  }
-}
-
-function showMapping(rows: Record<string, string>[]) {
-  const headers = Object.keys(rows[0]);
-  const opts = headers
-    .map((h) => `<option value="${esc(h)}">${esc(h)}</option>`)
-    .join("");
-
-  const likely = (pat: RegExp) =>
-    headers.find((h) => pat.test(h.toLowerCase())) ?? headers[0];
-
-  const app = getApp();
-  app.innerHTML = `
-    <section class="map-section">
-      <h2>Map columns</h2>
-      <form id="map-form">
-        <label>Date: <select id="date-col">${opts}</select></label>
-        <label>Medication: <select id="med-col">${opts}</select></label>
-        <label>Days Supply: <select id="supply-col">${opts}</select></label>
-        <button type="submit">Analyze</button>
-      </form>
-    </section>
-  `;
-
-  const dateCol = app.querySelector("#date-col") as HTMLSelectElement;
-  const medCol = app.querySelector("#med-col") as HTMLSelectElement;
-  const supplyCol = app.querySelector("#supply-col") as HTMLSelectElement;
-
-  dateCol.value = likely(/date/);
-  medCol.value = likely(/med|drug|name/);
-  supplyCol.value = likely(/supply|days|qty|quantity/);
-
-  app.querySelector("#map-form")?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    parseData(rows, dateCol.value, medCol.value, supplyCol.value);
-  });
-}
-
-function parseData(
-  rows: Record<string, string>[],
-  dateCol: string,
-  medCol: string,
-  supplyCol: string
-) {
-  const occs: Occurrence[] = [];
-
-  for (const row of rows) {
-    const dateStr = row[dateCol]?.trim();
-    const medName = row[medCol]?.trim();
-    const supplyStr = row[supplyCol]?.trim();
-
-    if (!dateStr || !medName || !supplyStr) continue;
-
-    const date = parseDate(dateStr);
-    if (!date) continue;
-
-    const daysSupply = parseFloat(supplyStr);
-    if (isNaN(daysSupply) || daysSupply <= 0) continue;
-
-    const key = normalize(medName);
-    occs.push({
-      label: medName,
-      key,
-      date,
-      amount: daysSupply,
-      unit: "days",
-      source: medName,
+    if (!rows.length) throw new Error("No data");
+    const headers = Object.keys(rows[0]);
+    const opts = headers.map((h) => `<option value="${esc(h)}">${esc(h)}</option>`).join("");
+    const likely = (p: RegExp) => headers.find((h) => p.test(h.toLowerCase())) ?? headers[0];
+    app().innerHTML = `<h2>Map</h2><form id="f">
+      <label>Date<select id="d">${opts}</select></label>
+      <label>Med<select id="m">${opts}</select></label>
+      <label>Days<select id="y">${opts}</select></label>
+      <button>Analyze</button></form>`;
+    const d = app().querySelector("#d") as HTMLSelectElement;
+    const m = app().querySelector("#m") as HTMLSelectElement;
+    const y = app().querySelector("#y") as HTMLSelectElement;
+    d.value = likely(/date/);
+    m.value = likely(/med|name/);
+    y.value = likely(/supply|days/);
+    app().querySelector("#f")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const occs: Occurrence[] = [];
+      for (const row of rows) {
+        const date = parseDate(row[d.value]?.trim() || "");
+        if (!date) continue;
+        const ds = parseFloat(row[y.value]?.trim() || "");
+        if (!(ds > 0)) continue;
+        const key = normalize(row[m.value]?.trim() || "");
+        occs.push({
+          label: row[m.value],
+          key,
+          date,
+          amount: ds,
+          unit: "days",
+          source: row[m.value],
+        });
+      }
+      if (!occs.length) {
+        app().innerHTML = `<p>No data</p><button id="b">←</button>`;
+        app().getElementById("b")?.addEventListener("click", showDropzone);
+        return;
+      }
+      state.occurrences = occs;
+      state.series = detectAll(groupBy(occs), normalize).series;
+      showCrypt();
     });
+  } catch (e) {
+    app().innerHTML = `<p>Error</p><button id="b">←</button>`;
+    app().getElementById("b")?.addEventListener("click", showDropzone);
   }
-
-  if (occs.length === 0) {
-    getApp().innerHTML =
-      `<p>No valid rows found</p><button id="back">← Try again</button>`;
-    document.getElementById("back")?.addEventListener("click", showDropzone);
-    return;
-  }
-
-  state.occurrences = occs;
-  const groups = groupBy(occs);
-  state.series = detectAll(groups, normalize).series;
-  showCrypt();
 }
 
 function showCrypt() {
-  const findings: Record<string, Finding[]> = {};
-  for (const s of state.series) {
-    findings[s.key] = rules(s, state.series);
-  }
-
-  const visible = state.series.sort(
-    (a, b) => b.annualToll - a.annualToll
-  );
-
-  const toll = visible.reduce((sum, s) => sum + s.annualToll, 0);
-
-  const gravesHtml = visible
+  const html = state.series
+    .sort((a, b) => b.annualToll - a.annualToll)
     .map((s) => {
-      const fnd = findings[s.key] ?? [];
-      const chips = fnd
-        .map((f) => `<span class="chip">${esc(f.message)}</span>`)
-        .join("");
-      const nextRunOut = addDays(
-        s.dates[s.dates.length - 1],
-        Math.round(s.amounts[s.amounts.length - 1])
-      );
-      return `
-        <rv-grave
-          id="${esc(s.key)}"
-          name="${esc(s.label)}"
-          cadence="${esc(s.cadence)}"
-          next="${esc(nextRunOut)}"
-          toll="${s.annualToll.toFixed(2)}"
-          toll-unit="days/yr"
-          stability="${s.stability.toFixed(3)}"
-          explain="${esc(s.explain)}"
-        ></rv-grave>
-        ${chips ? `<div class="findings">${chips}</div>` : ""}
-      `;
+      const fnd = rules(s, state.series)
+        .map((f) => `<span class="chip">${esc(f.message)}</span>`).join("");
+      const runOut = addDays(s.dates[s.dates.length - 1], Math.round(s.amounts[s.amounts.length - 1]));
+      return `<rv-grave id="${esc(s.key)}" name="${esc(s.label)}" cadence="${esc(s.cadence)}"
+        next="${esc(runOut)}" toll="${s.annualToll.toFixed(1)}" toll-unit="d/yr"
+        stability="${s.stability.toFixed(2)}" explain="${esc(s.explain)}"></rv-grave>
+        ${fnd ? `<div class="findings">${fnd}</div>` : ""}`;
     })
     .join("");
-
-  const app = getApp();
-  app.innerHTML = `
-    <header>
-      <h1>Wraith Refills</h1>
-      <div class="stats">
-        ${visible.length} medications · ${toll.toFixed(0)} days/yr covered
-      </div>
-      <button id="back-btn">← Load another</button>
-    </header>
-    <rv-crypt>${gravesHtml}</rv-crypt>
-  `;
-
-  app.addEventListener("rv-lay-to-rest", (e: Event) => {
-    const key = (e as any).detail.key;
-    const series = state.series.find((s) => s.key === key);
-    if (series) showLayToRest(series);
-  });
-
-  document.getElementById("back-btn")?.addEventListener("click", () => {
-    state.occurrences = [];
+  const toll = state.series.reduce((a, b) => a + b.annualToll, 0);
+  app().innerHTML = `<h1>Wraith Refills</h1><div>${state.series.length} meds · ${toll.toFixed(0)} d/yr</div>
+    <button id="b">← New</button><rv-crypt>${html}</rv-crypt>`;
+  app().getElementById("b")?.addEventListener("click", () => {
     state.series = [];
+    state.occurrences = [];
     showDropzone();
   });
-}
-
-function showLayToRest(series: Series) {
-  const nextFill = series.dates[series.dates.length - 1];
-  const lastSupply = series.amounts[series.amounts.length - 1];
-  const predictedRunOut = addDays(nextFill, Math.round(lastSupply));
-  const reminderDate = addDays(predictedRunOut, -5);
-
-  const app = getApp();
-  app.innerHTML = `
-    <section class="ltr-section">
-      <button id="ltr-back">← Back</button>
-      <rv-lay-to-rest
-        name="${esc(series.label)}"
-        next-date="${esc(predictedRunOut)}"
-        typical-amount="${series.typicalAmount.toFixed(0)}"
-        series-key="${esc(series.key)}"
-      ></rv-lay-to-rest>
-      <p>Reminder set for <strong>${esc(reminderDate)}</strong>
-        (5 days before run-out)</p>
-      <button id="download-ics">Download reminder</button>
-    </section>
-  `;
-
-  document.getElementById("ltr-back")?.addEventListener("click", () => showCrypt());
-  document.getElementById("download-ics")?.addEventListener("click", () => {
-    const ics = writeReminderIcs({
-      summary: `Refill ${series.label}`,
-      date: reminderDate,
-      alarmOffset: 0,
-    });
-    download(ics, `${series.key}-reminder.ics`, "text/calendar");
+  app().addEventListener("rv-lay-to-rest", (e: Event) => {
+    const s = state.series.find((x) => x.key === (e as any).detail.key);
+    if (s) {
+      const fill = s.dates[s.dates.length - 1];
+      const supply = s.amounts[s.amounts.length - 1];
+      const runOut = addDays(fill, Math.round(supply));
+      const remind = addDays(runOut, -5);
+      app().innerHTML = `<button id="b">←</button>
+        <rv-lay-to-rest name="${esc(s.label)}" next-date="${esc(runOut)}"
+          typical-amount="${s.typicalAmount.toFixed(0)}" series-key="${esc(s.key)}"></rv-lay-to-rest>
+        <p>Reminder: ${esc(remind)} (5 days)</p><button id="dl">Download</button>`;
+      app().getElementById("b")?.addEventListener("click", showCrypt);
+      app().getElementById("dl")?.addEventListener("click", () => {
+        download(writeReminderIcs({
+          summary: `Refill ${s.label}`,
+          date: remind,
+          alarmOffset: 0,
+        }), `${s.key}-reminder.ics`, "text/calendar");
+      });
+    }
   });
-}
-
-function download(text: string, name: string, type: string) {
-  const blob = new Blob([text], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function esc(s: string): string {
-  return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 showDropzone();

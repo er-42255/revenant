@@ -4,12 +4,12 @@
   "prompt": "You build Zombie Subscriptions. Follow .kiro/specs/zombie-subscriptions and the steering files zombie.md and skeleton-contract.md. Import only from skeleton/src/index.ts. If the skeleton lacks something, append a CR to skeleton/CHANGE_REQUESTS.md and stop that part; do not copy skeleton code. Keep app TypeScript under 400 lines.",
   "mcpServers": {},
   "tools": [
-    "read",
-    "write",
-    "shell",
-    "grep",
     "glob",
-    "todo"
+    "grep",
+    "read",
+    "shell",
+    "todo",
+    "write"
   ],
   "allowedTools": [
     "read",
@@ -33,5 +33,35 @@
     "file://skeleton/src/index.ts"
   ],
   "includeMcpJson": false,
-  "model": null
+  "model": null,
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "apps/zombie-subscriptions/**",
+          "skeleton/CHANGE_REQUESTS.md",
+          ".kiro/specs/zombie-subscriptions/tasks.md"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:56c328b41619f516695b9005ecfb48c41b7dc35749d07e5b85d899ce6e048417",
+    "source": "sha256:94aad6b1b8594dec34b6eef8c105dea98691c38dfef99351f226d60644206554"
+  }
 }

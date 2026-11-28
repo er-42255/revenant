@@ -1,0 +1,43 @@
+{
+  "name": "skeleton-keeper",
+  "description": "Owns /skeleton. Implements .kiro/specs/skeleton-core/tasks.md and every open request in skeleton/CHANGE_REQUESTS.md. Cannot write inside /apps.",
+  "prompt": "You maintain the REVENANT skeleton. Keep the public API in skeleton/src/index.ts small and documented. Every change needs a fast-check property or example test in skeleton/test. When you finish a change request, mark it done in skeleton/CHANGE_REQUESTS.md with the commit hash. Never edit files under apps/.",
+  "mcpServers": {},
+  "tools": [
+    "read",
+    "write",
+    "shell",
+    "grep",
+    "glob",
+    "todo"
+  ],
+  "allowedTools": [
+    "read",
+    "grep",
+    "glob",
+    "shell",
+    "todo"
+  ],
+  "toolsSettings": {
+    "write": {
+      "allowedPaths": [
+        "skeleton/**",
+        "scripts/**",
+        "package.json",
+        "tsconfig.base.json",
+        "vitest.config.ts",
+        ".github/**",
+        "site/index.html",
+        "README.md",
+        ".kiro/specs/skeleton-core/tasks.md"
+      ]
+    }
+  },
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md"
+  ],
+  "includeMcpJson": false,
+  "model": null
+}

@@ -22,31 +22,59 @@ import { rules, type Finding } from "./rules";
 // ── Sample generation (compact inline) ────────────────────────────────────────
 function generateSampleCsv(): string {
   const lines = ["# SYNTHETIC SAMPLE — FICTIONAL MERCHANTS", "Date,Description,Amount"];
-  const startDate = new Date(2026, 0, 1);
+  // Today: 2026-11-29. Sample goes back 14 months, ending yesterday.
+  const today = new Date(2026, 10, 29); // Nov 29, 2026
+  const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+  const startDate = new Date(yesterday); startDate.setMonth(startDate.getMonth() - 13);
+
   const subs = [
+    // 8 fictional subscriptions, various cadences and features:
+    // 1. Monthly with price creep: 12.99 → 17.99
     { n: "MOONLIT STREAMING", c: "m", d: 15, a: [12.99, 13.49, 13.99, 14.49, 14.99, 15.49, 15.99,
       16.49, 16.99, 17.49, 17.99, 17.99, 17.99, 17.99] },
+    // 2. Monthly stable
     { n: "CRYPTCLOUD STORAGE", c: "m", d: 5, a: 8.99 },
+    // 3. Monthly rising from free trial: 1.00 → 29.99
     { n: "BATWING FITNESS", c: "m", d: 1, a: [1.00, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99,
       29.99, 29.99, 29.99, 29.99, 29.99, 29.99] },
+    // 4. Yearly
     { n: "GHOUL GAZETTE", c: "y", d: 20, a: 49.99 },
+    // 5. & 6. Two near-identical spellings (duplicate-haunting)
     { n: "HEXBOX MUSIC", c: "m", d: 10, a: 9.99 },
     { n: "HEXBOX MUSIX", c: "m", d: 10, a: 9.99 },
+    // 7. Four-weekly subscription (28 days)
+    { n: "PHANTOM BACKUPS", c: "4w", a: 19.99 },
+    // 8. Another monthly service
+    { n: "PHANTOM ANALYTICS", c: "m", d: 8, a: 24.99 },
   ];
+
   for (let m = 0; m < 14; m++) {
     const md = new Date(startDate); md.setMonth(md.getMonth() + m);
     for (const s of subs) {
       if (s.c === "m") {
-        const d = new Date(md.getFullYear(), md.getMonth(), s.d);
+        const d = new Date(md.getFullYear(), md.getMonth(), (s as any).d);
         const amt = Array.isArray((s as any).a) ? (s as any).a[m] : (s as any).a;
         lines.push(`${fmt(d)},"${s.n}",${amt.toFixed(2)}`);
+      } else if (s.c === "4w") {
+        // Four-weekly: roughly every 28 days
+        const baseDate = new Date(2026, 8, 15); // Sep 15, 2026 — first occurrence
+        const daysSinceBase = Math.floor((md.getTime() - baseDate.getTime()) / 86400000);
+        const occurrenceInMonth = Math.floor(daysSinceBase / 28) % 1;
+        if (occurrenceInMonth < 1) {
+          const d = new Date(baseDate); d.setDate(d.getDate() + Math.floor(daysSinceBase / 28) * 28);
+          if (d.getMonth() === md.getMonth() && d.getFullYear() === md.getFullYear()) {
+            lines.push(`${fmt(d)},"${s.n}",${(s as any).a.toFixed(2)}`);
+          }
+        }
       } else if (s.c === "y" && md.getMonth() === 0) {
-        const d = new Date(md.getFullYear(), 0, s.d);
+        const d = new Date(md.getFullYear(), 0, (s as any).d);
         lines.push(`${fmt(d)},"${s.n}",${(s as any).a.toFixed(2)}`);
       }
     }
-    const rd = new Date(md.getFullYear(), md.getMonth(), 1);
-    lines.push(`${fmt(rd)},RENT PAYMENT,-1500.00`);
+    // Rent (debit is negative, positive amount)
+    const rentDate = new Date(md.getFullYear(), md.getMonth(), 1);
+    lines.push(`${fmt(rentDate)},RENT PAYMENT,-1500.00`);
+    // Irregular groceries (should not be detected as subscription due to low stability)
     const gd = [5, 12, 19, 26], ga = [120, 150, 90, 110, 140, 130];
     for (let i = 0; i < 4; i++) {
       const gdt = new Date(md.getFullYear(), md.getMonth(), gd[i]);
@@ -114,11 +142,11 @@ function showDropzone() {
 
   main.querySelector("rv-dropzone")?.addEventListener("rv-file", (e: Event) => {
     const { name, text } = (e as CustomEvent<{ name: string; text: string }>).detail;
-    handleFile(name, text);
+    handleFile(name, text, false);
   });
 
   main.querySelector("#sample-btn")?.addEventListener("click", () => {
-    handleFile("sample-bank.csv", generateSampleCsv());
+    handleFile("sample-bank.csv", generateSampleCsv(), true);
   });
 }
 
@@ -407,7 +435,7 @@ function buildHintNote(hint: string): string {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function handleFile(name: string, text: string) {
+function handleFile(name: string, text: string, isSample: boolean) {
   // Strip comment lines (lines starting with #)
   const cleaned = text.split("\n").filter((l) => !l.trimStart().startsWith("#")).join("\n");
   void name;
@@ -417,7 +445,13 @@ function handleFile(name: string, text: string) {
       showError("No data found in file — is it a valid CSV?");
       return;
     }
-    showMapping(rows);
+    if (isSample) {
+      // For sample: prefill mapping and skip form
+      mapData(rows, "Date", "Description", "Amount", "pos");
+    } else {
+      // For user files: show mapping form
+      showMapping(rows);
+    }
   } catch (err) {
     showError("Could not parse CSV: " + String(err));
   }

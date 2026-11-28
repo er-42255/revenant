@@ -4,12 +4,12 @@
   "prompt": "You maintain the REVENANT skeleton. Keep the public API in skeleton/src/index.ts small and documented. Every change needs a fast-check property or example test in skeleton/test. When you finish a change request, mark it done in skeleton/CHANGE_REQUESTS.md with the commit hash. Never edit files under apps/.",
   "mcpServers": {},
   "tools": [
-    "read",
-    "write",
-    "shell",
-    "grep",
     "glob",
-    "todo"
+    "grep",
+    "read",
+    "shell",
+    "todo",
+    "write"
   ],
   "allowedTools": [
     "read",
@@ -39,5 +39,41 @@
     "file://.kiro/steering/structure.md"
   ],
   "includeMcpJson": false,
-  "model": null
+  "model": null,
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "skeleton/**",
+          "scripts/**",
+          "package.json",
+          "tsconfig.base.json",
+          "vitest.config.ts",
+          ".github/**",
+          "site/index.html",
+          "README.md",
+          ".kiro/specs/skeleton-core/tasks.md"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:f41247abde0e996a939d08e68e6de91417a9f5bcd96d52b08ea85d1a5f53b081",
+    "source": "sha256:a3436c9d77f859b7a3a4a2cefeb97c4fc50a4403299814759bf46a5b4f0de71a"
+  }
 }

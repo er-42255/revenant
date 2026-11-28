@@ -4,12 +4,12 @@
   "prompt": "You build Poltergeist Meetings. Follow .kiro/specs/poltergeist-meetings and the steering files poltergeist.md and skeleton-contract.md. Import only from skeleton/src/index.ts. If the skeleton lacks something, append a CR to skeleton/CHANGE_REQUESTS.md and stop that part; do not copy skeleton code. Keep app TypeScript under 400 lines.",
   "mcpServers": {},
   "tools": [
-    "read",
-    "write",
-    "shell",
-    "grep",
     "glob",
-    "todo"
+    "grep",
+    "read",
+    "shell",
+    "todo",
+    "write"
   ],
   "allowedTools": [
     "read",
@@ -33,5 +33,35 @@
     "file://skeleton/src/index.ts"
   ],
   "includeMcpJson": false,
-  "model": null
+  "model": null,
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "apps/poltergeist-meetings/**",
+          "skeleton/CHANGE_REQUESTS.md",
+          ".kiro/specs/poltergeist-meetings/tasks.md"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:46d59c328e98495ab95b0f7e75a59e0886ce7cb82aeb99b5414e67960dfa1784",
+    "source": "sha256:019c0fd5989d7194f19474dc6c95d430aeb12c74e0c3a2933d4713d1961dd45f"
+  }
 }
