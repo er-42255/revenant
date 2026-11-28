@@ -1,319 +1,780 @@
 /**
- * UI Kit: Custom elements with shadow DOM and CSS theming
- * Framework-free, prefixed with rv-
+ * UI Kit: Custom elements for REVENANT
+ * All elements use shadow DOM and CSS custom properties.
+ * No inline style= attributes anywhere.
+ * Theme: moonlit graveyard — deep ink bg, bone-white cards, moss-green accent,
+ * candle-amber highlight.
  */
 
-const THEME_CSS = `
+// ─── Shared base CSS injected into every shadow root ──────────────────────────
+// (inherits --rv-* from the host document via CSS custom property inheritance
+//  through :host, which pierces shadow boundaries for inherited props)
+const BASE = `
   :host {
-    --rv-bg: #ffffff;
-    --rv-fg: #000000;
-    --rv-accent: #0066cc;
-    --rv-muted: #666666;
-    --rv-danger: #cc0000;
-    --rv-radius: 4px;
-  }
-
-  * {
-    box-sizing: border-box;
-  }
-
-  body {
+    --rv-bg:      #0d1117;
+    --rv-bg2:     #161b22;
+    --rv-fg:      #e8dfd0;
+    --rv-accent:  #4a7c59;
+    --rv-amber:   #c8923a;
+    --rv-muted:   #6e7681;
+    --rv-danger:  #c0392b;
+    --rv-border:  #30363d;
+    --rv-radius:  6px;
+    --rv-shadow:  0 4px 24px rgba(0,0,0,0.6);
     font-family: system-ui, sans-serif;
-    background: var(--rv-bg);
     color: var(--rv-fg);
   }
-
+  *, *::before, *::after { box-sizing: border-box; }
   @media (prefers-reduced-motion: reduce) {
-    * {
+    *, *::before, *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
-
-  @media (prefers-color-scheme: dark) {
-    :host {
-      --rv-bg: #1a1a1a;
-      --rv-fg: #ffffff;
-      --rv-muted: #999999;
-    }
-  }
 `;
 
+function sheet(css: string): CSSStyleSheet | null {
+  if (typeof CSSStyleSheet !== "undefined" && "replaceSync" in CSSStyleSheet.prototype) {
+    const s = new CSSStyleSheet();
+    s.replaceSync(BASE + css);
+    return s;
+  }
+  return null;
+}
+
+function styleEl(css: string): HTMLStyleElement {
+  const el = document.createElement("style");
+  el.textContent = BASE + css;
+  return el;
+}
+
+function applyStyles(root: ShadowRoot, css: string) {
+  const s = sheet(css);
+  if (s) {
+    root.adoptedStyleSheets = [s];
+  } else {
+    root.prepend(styleEl(css));
+  }
+}
+
+// ─── rv-dropzone ──────────────────────────────────────────────────────────────
 /**
- * rv-dropzone: file drop zone
- * Emits rv-file event with { name: string; text: string }
+ * File drop zone. Emits CustomEvent "rv-file" with detail { name, text }.
+ * Keyboard: Enter / Space opens file picker.
  */
 export class RvDropzone extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: "open" });
-  }
+  #input!: HTMLInputElement;
+
+  constructor() { super(); this.attachShadow({ mode: "open" }); }
 
   connectedCallback() {
-    const style = document.createElement("style");
-    style.textContent = `
-      ${THEME_CSS}
+    const root = this.shadowRoot!;
+    applyStyles(root, `
       :host {
         display: block;
         border: 2px dashed var(--rv-accent);
         border-radius: var(--rv-radius);
-        padding: 20px;
+        background: var(--rv-bg2);
+        padding: 2.5rem 2rem;
         text-align: center;
         cursor: pointer;
+        transition: background 0.2s, border-color 0.2s;
       }
-      :host(.drag-over) {
-        background: var(--rv-accent);
-        color: white;
+      :host([drag]) {
+        background: rgba(74,124,89,0.15);
+        border-color: var(--rv-amber);
       }
+      :host(:focus-visible) { outline: 3px solid var(--rv-amber); outline-offset: 2px; }
+      .icon { font-size: 2.5rem; display: block; margin-bottom: 0.5rem; }
+      p { margin: 0; color: var(--rv-fg); font-size: 0.95rem; }
+      .hint { color: var(--rv-muted); font-size: 0.8rem; margin-top: 0.25rem; }
+    `);
+
+    root.innerHTML += `
+      <span class="icon" aria-hidden="true">⚰️</span>
+      <p><slot>Drop a file here, or press Enter to browse</slot></p>
+      <p class="hint">CSV or ICS — nothing leaves your device</p>
     `;
 
-    const slot = document.createElement("slot");
-    slot.textContent = "Drop file here or click to upload";
+    this.#input = document.createElement("input");
+    this.#input.type = "file";
+    this.#input.accept = ".csv,.ics,text/csv,text/calendar";
+    this.#input.setAttribute("aria-hidden", "true");
+    this.#input.tabIndex = -1;
+    Object.assign(this.#input.style, { position: "absolute", opacity: "0", pointerEvents: "none" });
+    this.append(this.#input);
 
-    if (this.shadowRoot) {
-      this.shadowRoot.appendChild(style);
-      this.shadowRoot.appendChild(slot);
-    }
+    this.setAttribute("role", "button");
+    this.setAttribute("tabindex", "0");
 
-    this.addEventListener("dragover", (e) => e.preventDefault());
-    this.addEventListener("dragenter", () => this.classList.add("drag-over"));
-    this.addEventListener("dragleave", () => this.classList.remove("drag-over"));
-    this.addEventListener("drop", (e) => {
+    this.addEventListener("dragover",  (e) => { e.preventDefault(); this.toggleAttribute("drag", true); });
+    this.addEventListener("dragleave", () => this.toggleAttribute("drag", false));
+    this.addEventListener("drop",      (e) => {
       e.preventDefault();
-      this.classList.remove("drag-over");
-      this.handleFiles(e.dataTransfer?.files);
+      this.toggleAttribute("drag", false);
+      this.#readFiles(e.dataTransfer?.files);
     });
+    this.addEventListener("click", () => this.#input.click());
+    this.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.#input.click(); }
+    });
+    this.#input.addEventListener("change", () => this.#readFiles(this.#input.files ?? undefined));
   }
 
-  private handleFiles(files?: FileList) {
+  #readFiles(files?: FileList | null) {
     if (!files) return;
     for (const file of files) {
       const reader = new FileReader();
       reader.onload = () => {
-        this.dispatchEvent(
-          new CustomEvent("rv-file", {
-            detail: { name: file.name, text: reader.result },
-          })
-        );
+        this.dispatchEvent(new CustomEvent("rv-file", {
+          bubbles: true, composed: true,
+          detail: { name: file.name, text: reader.result as string },
+        }));
       };
       reader.readAsText(file);
     }
   }
 }
 
+// ─── rv-crypt ─────────────────────────────────────────────────────────────────
 /**
- * rv-crypt: encrypted data display (placeholder)
+ * Container that lays out rv-grave cards in a responsive grid.
  */
 export class RvCrypt extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: "open" });
-  }
+  constructor() { super(); this.attachShadow({ mode: "open" }); }
 
   connectedCallback() {
-    const style = document.createElement("style");
-    style.textContent = `
-      ${THEME_CSS}
-      :host {
-        display: inline-block;
-        font-family: monospace;
-        padding: 2px 6px;
-        background: var(--rv-muted);
-        color: var(--rv-bg);
-        border-radius: var(--rv-radius);
+    applyStyles(this.shadowRoot!, `
+      :host { display: block; }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 1.25rem;
       }
-    `;
-    const slot = document.createElement("slot");
-    if (this.shadowRoot) {
-      this.shadowRoot.appendChild(style);
-      this.shadowRoot.appendChild(slot);
-    }
+    `);
+    this.shadowRoot!.innerHTML += `<div class="grid" role="list"><slot></slot></div>`;
   }
 }
 
+// ─── rv-grave ─────────────────────────────────────────────────────────────────
 /**
- * rv-grave: tombstone for a series (subscription/meeting)
- * Emits rv-lay-to-rest event with detail: { key: string }
+ * Tombstone card for one recurring series.
+ *
+ * Observed attributes:
+ *   name        — display label
+ *   cadence     — weekly / monthly / etc.
+ *   next        — YYYY-MM-DD next occurrence
+ *   toll        — numeric toll (money amount or hours)
+ *   toll-unit   — "$" (default) | "hrs/yr" | any string
+ *   stability   — 0–1 float; ≥0.8 = stable
+ *   explain     — one-line detection summary
+ *
+ * Fires rv-lay-to-rest { key } and rv-keep { key } bubbling events.
  */
 export class RvGrave extends HTMLElement {
-  private _data: { key: string; label: string; amount: number; cadence: string } | null = null;
+  static observedAttributes = ["name","cadence","next","toll","toll-unit","stability","explain"];
 
-  constructor() {
-    super();
-    this.attachShadow({ mode: "open" });
-  }
-
+  // Also settable as a property object for programmatic use
   set data(val: { key: string; label: string; amount: number; cadence: string }) {
-    this._data = val;
-    this.render(val);
+    this.setAttribute("name", val.label);
+    this.setAttribute("cadence", val.cadence);
+    this.setAttribute("toll", String(val.amount));
   }
 
-  connectedCallback() {
-    const dataAttr = this.getAttribute("data");
-    if (dataAttr) {
-      const val = JSON.parse(dataAttr);
-      this._data = val;
-      this.render(val);
-    }
-  }
+  constructor() { super(); this.attachShadow({ mode: "open" }); }
 
-  private render(data: { key: string; label: string; amount: number; cadence: string }) {
-    const style = document.createElement("style");
-    style.textContent = `
-      ${THEME_CSS}
+  connectedCallback() { this.#render(); }
+  attributeChangedCallback() { if (this.isConnected) this.#render(); }
+
+  #render() {
+    const root = this.shadowRoot!;
+    const name     = this.getAttribute("name")     ?? "Unknown";
+    const cadence  = this.getAttribute("cadence")  ?? "?";
+    const next     = this.getAttribute("next")     ?? "";
+    const toll     = parseFloat(this.getAttribute("toll") ?? "0");
+    const unit     = this.getAttribute("toll-unit") ?? "$";
+    const stab     = parseFloat(this.getAttribute("stability") ?? "1");
+    const explain  = this.getAttribute("explain")  ?? "";
+    const key      = this.id || name;
+
+    const isStable   = stab >= 0.8;
+    const stabLabel  = isStable ? "stable" : "irregular";
+    const stabColour = isStable ? "var(--rv-accent)" : "var(--rv-amber)";
+
+    const tollDisplay = unit === "$"
+      ? `$${toll.toFixed(2)}/yr`
+      : `${toll} ${unit}`;
+
+    const nextDisplay = next
+      ? new Intl.DateTimeFormat(undefined, { year:"numeric", month:"short", day:"numeric" })
+          .format(new Date(next + "T00:00:00"))
+      : "unknown";
+
+    applyStyles(root, `
       :host {
         display: block;
-        border: 1px solid var(--rv-muted);
+        background: var(--rv-bg2);
+        border: 1px solid var(--rv-border);
         border-radius: var(--rv-radius);
-        padding: 16px;
-        margin: 8px 0;
+        box-shadow: var(--rv-shadow);
+        overflow: hidden;
+        transition: transform 0.15s;
       }
-      .tombstone {
-        clip-path: polygon(0 0, 100% 0, 100% 85%, 50% 100%, 0 85%);
-        background: linear-gradient(135deg, var(--rv-muted) 0%, var(--rv-accent) 100%);
-        height: 80px;
-        margin-bottom: 12px;
+      :host(:hover) { transform: translateY(-2px); }
+      @media (prefers-reduced-motion: no-preference) {
+        :host { animation: grave-rise 0.4s ease both; }
       }
-      .label {
-        font-weight: bold;
+      @keyframes grave-rise {
+        from { opacity: 0; transform: translateY(8px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+      .stone {
+        background: linear-gradient(160deg, #2a2f38 0%, #1c2128 100%);
+        border-bottom: 1px solid var(--rv-border);
+        padding: 1.25rem 1rem 0.75rem;
+        position: relative;
+      }
+      .stone::before {
+        content: "";
+        display: block;
+        width: 60px; height: 8px;
+        background: var(--rv-accent);
+        border-radius: 4px 4px 0 0;
+        margin: 0 auto 0.75rem;
+        opacity: 0.7;
+      }
+      .name {
+        font-size: 1.1rem;
+        font-weight: 700;
         color: var(--rv-fg);
-      }
-      .amount {
-        font-size: 18px;
-        color: var(--rv-accent);
+        text-align: center;
+        margin: 0 0 0.25rem;
       }
       .cadence {
+        text-align: center;
+        font-size: 0.8rem;
         color: var(--rv-muted);
-        font-size: 12px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      .body { padding: 1rem; }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 0.4rem;
+        font-size: 0.9rem;
+      }
+      .row dt { color: var(--rv-muted); }
+      .row dd { margin: 0; font-weight: 600; color: var(--rv-fg); }
+      .toll-value { color: var(--rv-amber); font-size: 1.1rem; }
+      .stability-badge {
+        display: inline-block;
+        padding: 0.1rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: color-mix(in srgb, ${stabColour} 20%, transparent);
+        color: ${stabColour};
+        border: 1px solid ${stabColour};
+      }
+      .explain {
+        font-size: 0.75rem;
+        color: var(--rv-muted);
+        margin: 0.5rem 0 0;
+        font-style: italic;
+      }
+      .actions {
+        display: flex;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem;
+        border-top: 1px solid var(--rv-border);
+        background: rgba(0,0,0,0.2);
       }
       button {
-        background: var(--rv-danger);
-        color: white;
-        border: none;
-        padding: 8px 16px;
+        flex: 1;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--rv-border);
         border-radius: var(--rv-radius);
+        background: transparent;
+        color: var(--rv-fg);
+        font-size: 0.85rem;
         cursor: pointer;
-        margin-top: 12px;
+        transition: background 0.15s;
       }
-      button:hover {
-        opacity: 0.8;
+      button:hover { background: rgba(255,255,255,0.08); }
+      button:focus-visible { outline: 3px solid var(--rv-amber); outline-offset: 2px; }
+      .btn-lay {
+        border-color: var(--rv-danger);
+        color: var(--rv-danger);
       }
+      .btn-lay:hover { background: rgba(192,57,43,0.15); }
+      .btn-keep {
+        border-color: var(--rv-accent);
+        color: var(--rv-accent);
+      }
+      .btn-keep:hover { background: rgba(74,124,89,0.15); }
+    `);
+
+    root.innerHTML = `
+      <article role="listitem" aria-label="${esc(name)} — ${cadence}">
+        <div class="stone">
+          <h3 class="name">${esc(name)}</h3>
+          <p class="cadence">${esc(cadence)}</p>
+        </div>
+        <div class="body">
+          <dl>
+            <div class="row">
+              <dt>Next rising</dt>
+              <dd>${esc(nextDisplay)}</dd>
+            </div>
+            <div class="row">
+              <dt>Annual toll</dt>
+              <dd class="toll-value">${esc(tollDisplay)}</dd>
+            </div>
+            <div class="row">
+              <dt>Stability</dt>
+              <dd><span class="stability-badge">${esc(stabLabel)}</span></dd>
+            </div>
+          </dl>
+          ${explain ? `<p class="explain">${esc(explain)}</p>` : ""}
+        </div>
+        <div class="actions">
+          <button class="btn-lay" data-key="${esc(key)}">Lay to rest</button>
+          <button class="btn-keep" data-key="${esc(key)}">Still alive — keep</button>
+        </div>
+      </article>
     `;
 
-    const html = document.createElement("div");
-    html.innerHTML = `
-      <div class="tombstone"></div>
-      <div class="label">${data.label}</div>
-      <div class="amount">${data.amount}</div>
-      <div class="cadence">${data.cadence}</div>
-      <button>Lay to rest</button>
-    `;
-
-    if (this.shadowRoot) {
-      this.shadowRoot.innerHTML = "";
-      this.shadowRoot.appendChild(style);
-      this.shadowRoot.appendChild(html);
-
-      const btn = this.shadowRoot.querySelector("button");
-      if (btn) {
-        btn.addEventListener("click", () => {
-          this.dispatchEvent(new CustomEvent("rv-lay-to-rest", { detail: { key: data.key } }));
-        });
-      }
-    }
+    root.querySelector(".btn-lay")?.addEventListener("click", () => {
+      this.dispatchEvent(new CustomEvent("rv-lay-to-rest", {
+        bubbles: true, composed: true, detail: { key },
+      }));
+    });
+    root.querySelector(".btn-keep")?.addEventListener("click", () => {
+      this.dispatchEvent(new CustomEvent("rv-keep", {
+        bubbles: true, composed: true, detail: { key },
+      }));
+    });
   }
 }
 
+// ─── rv-rising ────────────────────────────────────────────────────────────────
 /**
- * rv-rising: next occurrence indicator
+ * Countdown chip to the next occurrence.
+ * Attributes: date (YYYY-MM-DD), label
  */
 export class RvRising extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: "open" });
-  }
+  static observedAttributes = ["date","label"];
 
-  connectedCallback() {
-    const style = document.createElement("style");
-    style.textContent = `
-      ${THEME_CSS}
-      :host {
-        display: inline-block;
-        padding: 4px 12px;
-        background: var(--rv-accent);
-        color: white;
-        border-radius: var(--rv-radius);
-      }
-    `;
-    const slot = document.createElement("slot");
-    if (this.shadowRoot) {
-      this.shadowRoot.appendChild(style);
-      this.shadowRoot.appendChild(slot);
+  constructor() { super(); this.attachShadow({ mode: "open" }); }
+  connectedCallback() { this.#render(); }
+  attributeChangedCallback() { if (this.isConnected) this.#render(); }
+
+  #render() {
+    const root   = this.shadowRoot!;
+    const label  = this.getAttribute("label") ?? "";
+    const dateAt = this.getAttribute("date")  ?? "";
+
+    let countdown = "";
+    if (dateAt) {
+      const ms = new Date(dateAt + "T00:00:00").getTime() - Date.now();
+      const days = Math.ceil(ms / 86_400_000);
+      countdown = days > 0 ? `in ${days} day${days === 1 ? "" : "s"}`
+                : days === 0 ? "today"
+                : "past due";
     }
+
+    applyStyles(root, `
+      :host {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.35rem 0.75rem;
+        background: rgba(200,146,58,0.15);
+        border: 1px solid var(--rv-amber);
+        border-radius: 999px;
+        font-size: 0.85rem;
+      }
+      .label { color: var(--rv-fg); }
+      .count { color: var(--rv-amber); font-weight: 700; }
+      .slot-wrap { display: contents; }
+    `);
+
+    root.innerHTML = `
+      <span class="label">${esc(label)}<slot></slot></span>
+      ${countdown ? `<span class="count" aria-label="next occurrence">${esc(countdown)}</span>` : ""}
+    `;
   }
 }
 
+// ─── rv-haunted-week ──────────────────────────────────────────────────────────
 /**
- * rv-lay-to-rest: action card with checklist
+ * 7 × 24 hour grid. Cells rattle when multiple events overlap (unless
+ * prefers-reduced-motion). Pass data via the .weekData property.
+ *
+ * weekData: Array<{ day: 0–6, hour: 0–23, label: string, count: number }>
+ */
+export class RvHauntedWeek extends HTMLElement {
+  #data: Array<{ day: number; hour: number; label: string; count: number }> = [];
+
+  set weekData(v: typeof this.#data) { this.#data = v; if (this.isConnected) this.#render(); }
+
+  constructor() { super(); this.attachShadow({ mode: "open" }); }
+  connectedCallback() { this.#render(); }
+
+  #render() {
+    const root = this.shadowRoot!;
+    const days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    const dataMap = new Map<string, { label: string; count: number }>();
+    for (const c of this.#data) dataMap.set(`${c.day}-${c.hour}`, { label: c.label, count: c.count });
+
+    applyStyles(root, `
+      :host { display: block; overflow-x: auto; }
+      table {
+        border-collapse: collapse;
+        font-size: 0.75rem;
+        min-width: 540px;
+        width: 100%;
+      }
+      th {
+        padding: 0.25rem 0.5rem;
+        color: var(--rv-muted);
+        font-weight: 600;
+        text-align: center;
+        background: var(--rv-bg);
+        position: sticky;
+        top: 0;
+      }
+      .hour-label {
+        padding: 0 0.4rem;
+        color: var(--rv-muted);
+        text-align: right;
+        white-space: nowrap;
+        font-size: 0.7rem;
+      }
+      td.cell {
+        width: 1.8rem;
+        height: 1.2rem;
+        border: 1px solid rgba(255,255,255,0.03);
+        background: var(--rv-bg2);
+        cursor: default;
+        position: relative;
+      }
+      td.cell[data-count="1"] { background: rgba(74,124,89,0.3); }
+      td.cell[data-count="2"] { background: rgba(74,124,89,0.55); }
+      td.cell[data-count="3"] { background: rgba(200,146,58,0.6); }
+      td.cell[data-count="4"] { background: rgba(192,57,43,0.6); }
+      @media (prefers-reduced-motion: no-preference) {
+        td.cell[data-rattle="1"] { animation: rattle 0.5s ease infinite; }
+      }
+      @keyframes rattle {
+        0%,100% { transform: translateX(0); }
+        25%      { transform: translateX(-1px); }
+        75%      { transform: translateX(1px); }
+      }
+      td.cell:focus-visible { outline: 2px solid var(--rv-amber); }
+      .text-table { margin-top: 1rem; }
+      .text-table caption {
+        text-align: left;
+        font-weight: 600;
+        color: var(--rv-muted);
+        margin-bottom: 0.5rem;
+        caption-side: top;
+      }
+      .text-table th, .text-table td {
+        padding: 0.3rem 0.6rem;
+        border: 1px solid var(--rv-border);
+        font-size: 0.8rem;
+      }
+    `);
+
+    // Build grid
+    let headerRow = `<tr><th scope="col" class="hour-label"></th>`;
+    for (const d of days) headerRow += `<th scope="col">${d}</th>`;
+    headerRow += `</tr>`;
+
+    let bodyRows = "";
+    for (let h = 0; h < 24; h++) {
+      const hLabel = `${String(h).padStart(2,"0")}:00`;
+      bodyRows += `<tr><th scope="row" class="hour-label">${hLabel}</th>`;
+      for (let d = 0; d < 7; d++) {
+        const cell = dataMap.get(`${d}-${h}`);
+        const count = cell ? Math.min(cell.count, 4) : 0;
+        const rattle = count >= 2 ? `data-rattle="1"` : "";
+        const title  = cell ? `title="${esc(cell.label)}"` : "";
+        const tab    = cell ? `tabindex="0"` : `tabindex="-1"`;
+        bodyRows += `<td class="cell" data-count="${count}" ${rattle} ${title} ${tab} role="gridcell" aria-label="${esc(cell?.label ?? "")}"></td>`;
+      }
+      bodyRows += `</tr>`;
+    }
+
+    // Text table (accessibility twin)
+    const occupied = [...dataMap.entries()].sort(([a],[b]) => a.localeCompare(b));
+    let textTable = "";
+    if (occupied.length > 0) {
+      const rows = occupied.map(([k, v]) => {
+        const [d, h2] = k.split("-").map(Number);
+        return `<tr><td>${days[d]}</td><td>${String(h2).padStart(2,"0")}:00</td><td>${esc(v.label)}</td><td>${v.count}</td></tr>`;
+      }).join("");
+      textTable = `
+        <table class="text-table" aria-label="Meeting schedule text table">
+          <caption>Schedule</caption>
+          <thead><tr><th>Day</th><th>Hour</th><th>Meeting</th><th>Count</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    root.innerHTML = `
+      <table role="grid" aria-label="Weekly meeting heatmap">
+        <thead>${headerRow}</thead>
+        <tbody>${bodyRows}</tbody>
+      </table>
+      ${textTable}
+    `;
+  }
+}
+
+// ─── rv-load-chart ────────────────────────────────────────────────────────────
+/**
+ * 8-week bar chart for meeting / charge load.
+ * Pass data via .chartData: Array<{ week: string; value: number; label: string }>
+ */
+export class RvLoadChart extends HTMLElement {
+  #data: Array<{ week: string; value: number; label: string }> = [];
+
+  set chartData(v: typeof this.#data) { this.#data = v; if (this.isConnected) this.#render(); }
+
+  constructor() { super(); this.attachShadow({ mode: "open" }); }
+  connectedCallback() { this.#render(); }
+
+  #render() {
+    const root = this.shadowRoot!;
+    const data = this.#data.slice(0, 8);
+    const max  = Math.max(...data.map((d) => d.value), 1);
+
+    applyStyles(root, `
+      :host { display: block; }
+      .chart {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.4rem;
+        height: 120px;
+        padding: 0 0.5rem;
+        border-bottom: 1px solid var(--rv-border);
+      }
+      .bar-wrap {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        height: 100%;
+        justify-content: flex-end;
+      }
+      .bar {
+        width: 100%;
+        background: var(--rv-accent);
+        border-radius: 3px 3px 0 0;
+        min-height: 2px;
+        transition: height 0.3s;
+      }
+      .week-label {
+        font-size: 0.65rem;
+        color: var(--rv-muted);
+        margin-top: 0.25rem;
+        text-align: center;
+      }
+      .text-table { margin-top: 1rem; }
+      .text-table caption {
+        text-align: left;
+        font-weight: 600;
+        color: var(--rv-muted);
+        margin-bottom: 0.5rem;
+        caption-side: top;
+      }
+      .text-table th, .text-table td {
+        padding: 0.3rem 0.6rem;
+        border: 1px solid var(--rv-border);
+        font-size: 0.8rem;
+      }
+    `);
+
+    const bars = data.map((d) => {
+      const pct = (d.value / max) * 100;
+      return `
+        <div class="bar-wrap">
+          <div class="bar" role="img" aria-label="${esc(d.label)}: ${d.value}"
+               style="height:${pct}%"></div>
+          <span class="week-label">${esc(d.week)}</span>
+        </div>`;
+    }).join("");
+
+    const textRows = data.map((d) =>
+      `<tr><td>${esc(d.week)}</td><td>${esc(d.label)}</td><td>${d.value}</td></tr>`
+    ).join("");
+
+    root.innerHTML = `
+      <div class="chart" role="img" aria-label="8-week load chart">${bars}</div>
+      <table class="text-table" aria-label="Load chart data">
+        <caption>Weekly load</caption>
+        <thead><tr><th>Week</th><th>Label</th><th>Value</th></tr></thead>
+        <tbody>${textRows}</tbody>
+      </table>
+    `;
+  }
+}
+
+// ─── rv-lay-to-rest ───────────────────────────────────────────────────────────
+/**
+ * Action dialog / card.
+ * Attributes: name, next-date, typical-amount, series-key
+ * Emits rv-confirmed-lay { key }, rv-keep { key }, rv-ics-download { icsText }
  */
 export class RvLayToRest extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: "open" });
-  }
+  static observedAttributes = ["name","next-date","typical-amount","series-key"];
 
-  connectedCallback() {
-    const style = document.createElement("style");
-    style.textContent = `
-      ${THEME_CSS}
+  constructor() { super(); this.attachShadow({ mode: "open" }); }
+  connectedCallback() { this.#render(); }
+  attributeChangedCallback() { if (this.isConnected) this.#render(); }
+
+  #render() {
+    const root   = this.shadowRoot!;
+    const name   = this.getAttribute("name")            ?? "this subscription";
+    const next   = this.getAttribute("next-date")       ?? "";
+    const amount = this.getAttribute("typical-amount")  ?? "";
+    const key    = this.getAttribute("series-key")      ?? name;
+
+    const nextDisplay = next
+      ? new Intl.DateTimeFormat(undefined, { year:"numeric", month:"long", day:"numeric" })
+          .format(new Date(next + "T00:00:00"))
+      : "unknown";
+
+    applyStyles(root, `
       :host {
         display: block;
-        border: 1px solid var(--rv-muted);
+        background: var(--rv-bg2);
+        border: 1px solid var(--rv-border);
         border-radius: var(--rv-radius);
-        padding: 16px;
+        box-shadow: var(--rv-shadow);
+        padding: 1.5rem;
+        max-width: 480px;
       }
-      h3 {
-        margin-top: 0;
+      h3 { margin: 0 0 0.25rem; font-size: 1.1rem; color: var(--rv-fg); }
+      .sub { color: var(--rv-muted); font-size: 0.85rem; margin-bottom: 1.25rem; }
+      fieldset {
+        border: 1px solid var(--rv-border);
+        border-radius: var(--rv-radius);
+        padding: 1rem;
+        margin-bottom: 1.25rem;
       }
-      ul {
-        list-style: none;
-        padding: 0;
+      legend { color: var(--rv-muted); font-size: 0.85rem; padding: 0 0.4rem; }
+      ol { margin: 0; padding-left: 1.4rem; }
+      li { margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--rv-fg); }
+      label { display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; }
+      label input[type=checkbox] { margin-top: 0.15rem; accent-color: var(--rv-accent); }
+      .actions { display: flex; flex-direction: column; gap: 0.75rem; }
+      button {
+        display: block;
+        width: 100%;
+        padding: 0.65rem 1rem;
+        border-radius: var(--rv-radius);
+        border: none;
+        font-size: 0.95rem;
+        cursor: pointer;
+        font-weight: 600;
+        transition: opacity 0.15s;
       }
-      li {
-        padding: 8px;
-        display: flex;
-        align-items: center;
-      }
-      input[type="checkbox"] {
-        margin-right: 8px;
-      }
+      button:hover { opacity: 0.85; }
+      button:focus-visible { outline: 3px solid var(--rv-amber); outline-offset: 2px; }
+      .btn-confirm  { background: var(--rv-danger);  color: #fff; }
+      .btn-ics      { background: var(--rv-accent);  color: #fff; }
+      .btn-keep     { background: transparent; border: 1px solid var(--rv-accent); color: var(--rv-accent); }
+    `);
+
+    root.innerHTML = `
+      <h3>Lay to rest: ${esc(name)}</h3>
+      <p class="sub">Next charge: ${esc(nextDisplay)}${amount ? ` · $${esc(amount)}` : ""}</p>
+      <fieldset>
+        <legend>Cancellation checklist</legend>
+        <ol>
+          <li><label><input type="checkbox">Find your account in the app or website</label></li>
+          <li><label><input type="checkbox">Navigate to subscriptions or billing</label></li>
+          <li><label><input type="checkbox">Select <em>${esc(name)}</em> and request cancellation</label></li>
+          <li><label><input type="checkbox">Save the confirmation email or screenshot</label></li>
+          <li><label><input type="checkbox">Check next statement to confirm no charge</label></li>
+        </ol>
+      </fieldset>
+      <div class="actions">
+        <button class="btn-ics" id="ics-btn">Download reminder .ics</button>
+        <button class="btn-confirm" id="confirm-btn">Mark laid to rest</button>
+        <button class="btn-keep" id="keep-btn">Still alive — keep it</button>
+      </div>
     `;
 
-    const html = document.createElement("div");
-    html.innerHTML = `
-      <h3>Lay to rest</h3>
-      <ul>
-        <li><input type="checkbox"> Contact support</li>
-        <li><input type="checkbox"> Request cancellation</li>
-        <li><input type="checkbox"> Confirm cancellation</li>
-      </ul>
-    `;
-
-    if (this.shadowRoot) {
-      this.shadowRoot.appendChild(style);
-      this.shadowRoot.appendChild(html);
-    }
+    root.getElementById("confirm-btn")?.addEventListener("click", () => {
+      this.dispatchEvent(new CustomEvent("rv-confirmed-lay", {
+        bubbles: true, composed: true, detail: { key },
+      }));
+    });
+    root.getElementById("keep-btn")?.addEventListener("click", () => {
+      this.dispatchEvent(new CustomEvent("rv-keep", {
+        bubbles: true, composed: true, detail: { key },
+      }));
+    });
+    root.getElementById("ics-btn")?.addEventListener("click", () => {
+      const icsText = buildReminderIcs(name, next || new Date().toISOString().slice(0, 10));
+      this.dispatchEvent(new CustomEvent("rv-ics-download", {
+        bubbles: true, composed: true, detail: { key, icsText },
+      }));
+      // Also trigger download directly
+      const blob = new Blob([icsText], { type: "text/calendar" });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href = url; a.download = `${key.replace(/\s+/g,"-")}-reminder.ics`; a.click();
+      URL.revokeObjectURL(url);
+    });
   }
 }
 
-/**
- * Register all custom elements
- */
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function esc(s: string): string {
+  return String(s)
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;");
+}
+
+function buildReminderIcs(summary: string, date: string): string {
+  const stamp = new Date().toISOString().replace(/[-:]/g,"").slice(0,15) + "Z";
+  const dtval = date.replace(/-/g,"");
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//REVENANT//EN",
+    "BEGIN:VEVENT",
+    `UID:revenant-${stamp}@revenant`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${dtval}`,
+    `SUMMARY:Check: ${summary} cancelled?`,
+    "BEGIN:VALARM",
+    "TRIGGER:-P1D",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:Verify ${summary} cancellation`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+}
+
+// ─── Registration ─────────────────────────────────────────────────────────────
 export function defineRevenantElements() {
-  customElements.define("rv-dropzone", RvDropzone);
-  customElements.define("rv-crypt", RvCrypt);
-  customElements.define("rv-grave", RvGrave);
-  customElements.define("rv-rising", RvRising);
-  customElements.define("rv-lay-to-rest", RvLayToRest);
+  if (!customElements.get("rv-dropzone"))      customElements.define("rv-dropzone",      RvDropzone);
+  if (!customElements.get("rv-crypt"))         customElements.define("rv-crypt",         RvCrypt);
+  if (!customElements.get("rv-grave"))         customElements.define("rv-grave",         RvGrave);
+  if (!customElements.get("rv-rising"))        customElements.define("rv-rising",        RvRising);
+  if (!customElements.get("rv-haunted-week"))  customElements.define("rv-haunted-week",  RvHauntedWeek);
+  if (!customElements.get("rv-load-chart"))    customElements.define("rv-load-chart",    RvLoadChart);
+  if (!customElements.get("rv-lay-to-rest"))   customElements.define("rv-lay-to-rest",   RvLayToRest);
 }

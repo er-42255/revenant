@@ -3,193 +3,231 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'">
-  <title>REVENANT UI Kit Demo</title>
+  <!-- style-src 'self' allows <style> blocks (same-origin) but no external stylesheets from other origins -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'">
+  <title>REVENANT UI Kit — Demo</title>
+  <link rel="stylesheet" href="theme.css">
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    /* Demo-page-only layout; all rv-* styling lives in shadow DOM */
+    .container { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+    header { margin-bottom: 3rem; border-bottom: 1px solid var(--rv-border); padding-bottom: 1.5rem; }
+    header h1 { font-size: 2rem; color: var(--rv-fg); margin-bottom: 0.25rem; }
+    header p  { color: var(--rv-muted); margin: 0; }
+    .demo-section { margin-bottom: 2.5rem; }
+    .demo-section h2 {
+      font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--rv-muted); border-bottom: 1px solid var(--rv-border);
+      padding-bottom: 0.4rem; margin-bottom: 1.25rem;
     }
-
-    body {
-      font-family: system-ui, sans-serif;
-      background: #f5f5f5;
-      color: #333;
-      padding: 20px;
+    .row-wrap { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+    .prop-table { border-collapse: collapse; font-size: 0.8rem; margin-top: 0.75rem; }
+    .prop-table th, .prop-table td {
+      padding: 0.3rem 0.6rem;
+      border: 1px solid var(--rv-border);
+      color: var(--rv-fg);
     }
-
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
+    .prop-table th { color: var(--rv-muted); font-weight: 400; }
+    .event-log {
+      font-size: 0.8rem; color: var(--rv-muted);
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--rv-border);
+      border-radius: var(--rv-radius);
+      padding: 0.75rem 1rem;
+      min-height: 2.5rem;
+      margin-top: 0.75rem;
+      font-family: ui-monospace, monospace;
     }
-
-    h1 {
-      margin-bottom: 30px;
-      color: #0066cc;
-    }
-
-    h2 {
-      margin-top: 40px;
-      margin-bottom: 20px;
-      border-bottom: 2px solid #0066cc;
-      padding-bottom: 10px;
-    }
-
-    .demo-section {
-      background: white;
-      border-radius: 8px;
-      padding: 20px;
-      margin-bottom: 20px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-
-    rv-dropzone {
-      margin-bottom: 20px;
-      display: block;
-      max-width: 400px;
-    }
-
-    rv-crypt {
-      margin: 10px 0;
-    }
-
-    .grave-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 20px;
-      margin-bottom: 20px;
-    }
-
-    rv-grave {
-      max-width: 100%;
-    }
-
-    .code {
-      background: #f0f0f0;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-      padding: 12px;
-      font-family: monospace;
-      font-size: 12px;
-      overflow-x: auto;
-      margin: 10px 0;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      body {
-        background: #1a1a1a;
-        color: #fff;
-      }
-
-      .demo-section {
-        background: #2a2a2a;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-      }
-
-      .code {
-        background: #111;
-        border-color: #444;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      * {
-        animation-duration: 0.01ms !important;
-        transition-duration: 0.01ms !important;
-      }
-    }
+    .note { font-size: 0.8rem; color: var(--rv-muted); font-style: italic; margin-bottom: 0.75rem; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>REVENANT UI Kit Demo</h1>
-    <p>Framework-free custom elements for displaying recurring charges and meetings.</p>
+  <main>
+    <div class="container">
 
-    <div class="demo-section">
-      <h2>rv-dropzone: File Upload</h2>
-      <p>Drop a CSV or ICS file to begin:</p>
-      <rv-dropzone></rv-dropzone>
-    </div>
+      <header>
+        <h1>REVENANT UI Kit</h1>
+        <p>Framework-free custom elements · Shadow DOM · Moonlit graveyard theme</p>
+      </header>
 
-    <div class="demo-section">
-      <h2>rv-grave: Series Tombstone</h2>
-      <p>Each recurring charge or meeting as a grave card:</p>
-      <div class="grave-grid">
-        <rv-grave data='{"key":"netflix","label":"Netflix","amount":"12.99","cadence":"monthly"}'></rv-grave>
-        <rv-grave data='{"key":"spotify","label":"Spotify","amount":"9.99","cadence":"monthly"}'></rv-grave>
-        <rv-grave data='{"key":"gym","label":"Gym Membership","amount":"50","cadence":"monthly"}'></rv-grave>
-      </div>
-    </div>
+      <!-- ── rv-dropzone ─────────────────────────────────────────────────── -->
+      <section class="demo-section" aria-label="rv-dropzone demo">
+        <h2>rv-dropzone</h2>
+        <p class="note">Drop a CSV or ICS file, or press Enter / Space when focused.</p>
+        <rv-dropzone id="demo-dz">Drop a file here, or press Enter to browse</rv-dropzone>
+        <div class="event-log" id="dz-log" aria-live="polite">Events will appear here…</div>
+      </section>
 
-    <div class="demo-section">
-      <h2>rv-rising: Next Occurrence</h2>
-      <p>Upcoming occurrence indicators:</p>
-      <rv-rising>Netflix next: Jan 15</rv-rising>
-      <rv-rising>Team Meeting next: Today 2pm</rv-rising>
-    </div>
+      <!-- ── rv-grave ────────────────────────────────────────────────────── -->
+      <section class="demo-section" aria-label="rv-grave demo">
+        <h2>rv-grave</h2>
+        <p class="note">Tombstone cards for recurring items. Each has "Lay to rest" and "Still alive — keep".</p>
+        <div class="row-wrap">
+          <rv-grave
+            name="Dusk Manor Press"
+            cadence="monthly"
+            next="2027-01-15"
+            toll="143.88"
+            toll-unit="$"
+            stability="1.00"
+            explain="rose 12 times, every monthly (±3 days), 100% regular">
+          </rv-grave>
 
-    <div class="demo-section">
-      <h2>rv-lay-to-rest: Action Checklist</h2>
-      <p>Steps to cancel or modify:</p>
-      <rv-lay-to-rest></rv-lay-to-rest>
-    </div>
+          <rv-grave
+            name="Wraith Fitness Guild"
+            cadence="monthly"
+            next="2027-01-22"
+            toll="660.00"
+            toll-unit="$"
+            stability="0.72"
+            explain="rose 8 times, every monthly (±3 days), 88% regular">
+          </rv-grave>
 
-    <div class="demo-section">
-      <h2>rv-crypt: Secure Display</h2>
-      <p>Minimal inline element for sensitive data:</p>
-      <p>Card ending in <rv-crypt>••••1234</rv-crypt></p>
-      <p>Email: <rv-crypt>user@exa••••</rv-crypt></p>
-    </div>
+          <rv-grave
+            name="Specter Stream"
+            cadence="yearly"
+            next="2027-03-01"
+            toll="49.00"
+            toll-unit="$"
+            stability="0.95"
+            explain="rose 2 times, every yearly (±5 days), 100% regular">
+          </rv-grave>
+        </div>
+        <div class="event-log" id="grave-log" aria-live="polite">Events will appear here…</div>
+      </section>
 
-    <div class="demo-section">
-      <h2>Usage</h2>
-      <div class="code">import { defineRevenantElements } from '@revenant/skeleton';
+      <!-- ── rv-rising ───────────────────────────────────────────────────── -->
+      <section class="demo-section" aria-label="rv-rising demo">
+        <h2>rv-rising</h2>
+        <p class="note">Countdown chip to the next occurrence.</p>
+        <div class="row-wrap">
+          <rv-rising label="Dusk Manor Press" date="2027-01-15"></rv-rising>
+          <rv-rising label="Ghoul Gazette Weekly" date="2026-12-05"></rv-rising>
+          <rv-rising label="Nightly Chronicle" date="2026-12-01"></rv-rising>
+        </div>
+      </section>
 
-defineRevenantElements();
+      <!-- ── rv-crypt ────────────────────────────────────────────────────── -->
+      <section class="demo-section" aria-label="rv-crypt demo">
+        <h2>rv-crypt</h2>
+        <p class="note">Responsive grid container for grave cards.</p>
+        <rv-crypt>
+          <rv-grave name="Hexbox Music" cadence="monthly" next="2027-01-10"
+            toll="119.88" toll-unit="$" stability="1.00"
+            explain="rose 12 times, every monthly, 100% regular"></rv-grave>
+          <rv-grave name="Cryptcloud Storage" cadence="yearly" next="2027-02-14"
+            toll="96.00" toll-unit="$" stability="0.90"
+            explain="rose 3 times, every yearly, 100% regular"></rv-grave>
+          <rv-grave name="Moonlit Magazine" cadence="quarterly" next="2027-03-01"
+            toll="79.96" toll-unit="$" stability="0.85"
+            explain="rose 4 times, every quarterly, 100% regular"></rv-grave>
+        </rv-crypt>
+      </section>
 
-// Then use in HTML:
-&lt;rv-dropzone&gt;&lt;/rv-dropzone&gt;
-&lt;rv-grave data='{"key":"...","label":"...","amount":...,"cadence":"..."}'&gt;&lt;/rv-grave&gt;
-&lt;rv-rising&gt;Next: Date&lt;/rv-rising&gt;
-&lt;rv-lay-to-rest&gt;&lt;/rv-lay-to-rest&gt;
-&lt;rv-crypt&gt;••••1234&lt;/rv-crypt&gt;</div>
+      <!-- ── rv-haunted-week ─────────────────────────────────────────────── -->
+      <section class="demo-section" aria-label="rv-haunted-week demo">
+        <h2>rv-haunted-week</h2>
+        <p class="note">7 × 24 heatmap. Overlapping cells rattle (unless reduced-motion).</p>
+        <rv-haunted-week id="week-grid"></rv-haunted-week>
+      </section>
 
-      <h3>CSS Custom Properties (--rv-*)</h3>
-      <ul>
-        <li><code>--rv-bg</code>: Background color</li>
-        <li><code>--rv-fg</code>: Foreground (text) color</li>
-        <li><code>--rv-accent</code>: Primary accent color</li>
-        <li><code>--rv-muted</code>: Secondary/muted color</li>
-        <li><code>--rv-danger</code>: Danger/delete color</li>
-        <li><code>--rv-radius</code>: Border radius</li>
-      </ul>
-    </div>
+      <!-- ── rv-load-chart ───────────────────────────────────────────────── -->
+      <section class="demo-section" aria-label="rv-load-chart demo">
+        <h2>rv-load-chart</h2>
+        <p class="note">8-week bar chart with an accessible text-table twin.</p>
+        <rv-load-chart id="load-chart" style="max-width:520px"></rv-load-chart>
+      </section>
 
-    <div class="demo-section">
-      <h2>Accessibility</h2>
-      <ul>
-        <li>WCAG 2.2 AA contrast ratio for all text</li>
-        <li>Keyboard navigable (tab, enter, space)</li>
-        <li><code>prefers-reduced-motion</code> respected</li>
-        <li>Dark mode support via <code>prefers-color-scheme</code></li>
-        <li>Semantic HTML where possible</li>
-      </ul>
-    </div>
-  </div>
+      <!-- ── rv-lay-to-rest ──────────────────────────────────────────────── -->
+      <section class="demo-section" aria-label="rv-lay-to-rest demo">
+        <h2>rv-lay-to-rest</h2>
+        <p class="note">Cancellation checklist with .ics download and "still alive — keep".</p>
+        <rv-lay-to-rest
+          name="Dusk Manor Press"
+          next-date="2027-01-15"
+          typical-amount="11.99"
+          series-key="dusk-manor-press">
+        </rv-lay-to-rest>
+        <div class="event-log" id="lay-log" aria-live="polite">Events will appear here…</div>
+      </section>
 
+      <!-- ── CSS custom properties reference ────────────────────────────── -->
+      <section class="demo-section" aria-label="CSS custom properties">
+        <h2>CSS custom properties</h2>
+        <table class="prop-table">
+          <thead>
+            <tr><th>Property</th><th>Default</th><th>Role</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>--rv-bg</code></td>     <td>#0d1117</td><td>Page / card background</td></tr>
+            <tr><td><code>--rv-bg2</code></td>    <td>#161b22</td><td>Raised surface</td></tr>
+            <tr><td><code>--rv-fg</code></td>     <td>#e8dfd0</td><td>Primary text</td></tr>
+            <tr><td><code>--rv-accent</code></td> <td>#4a7c59</td><td>Moss-green accent</td></tr>
+            <tr><td><code>--rv-amber</code></td>  <td>#c8923a</td><td>Candle-amber highlight</td></tr>
+            <tr><td><code>--rv-muted</code></td>  <td>#6e7681</td><td>Secondary / hint text</td></tr>
+            <tr><td><code>--rv-danger</code></td> <td>#c0392b</td><td>Destructive action</td></tr>
+            <tr><td><code>--rv-radius</code></td> <td>6px</td>    <td>Border radius</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+    </div><!-- /.container -->
+  </main>
+
+  <script type="module" src="dist/kit.js"></script>
   <script type="module">
-    import { defineRevenantElements } from './src/ui/index.ts';
-    
-    defineRevenantElements();
-
-    // Log events
-    document.addEventListener('rv-file', (e) => {
-      console.log('File dropped:', e.detail.name);
+    // Populate dynamic elements after kit registers the custom elements
+    customElements.whenDefined("rv-haunted-week").then(() => {
+      const week = document.getElementById("week-grid");
+      week.weekData = [
+        { day: 1, hour:  9, label: "Specter Sync",      count: 1 },
+        { day: 1, hour: 10, label: "Wraith Weekly",     count: 1 },
+        { day: 2, hour: 10, label: "Wraith Weekly",     count: 1 },
+        { day: 1, hour: 14, label: "Phantom Planning",  count: 1 },
+        { day: 3, hour: 14, label: "Poltergeist Review",count: 2 },
+        { day: 3, hour: 15, label: "Poltergeist Review",count: 2 },
+        { day: 5, hour:  9, label: "Ghoul Standup",     count: 1 },
+        { day: 5, hour: 10, label: "Ghoul Standup",     count: 2 },
+      ];
     });
 
-    document.addEventListener('rv-lay-to-rest', (e) => {
-      console.log('Lay to rest:', e.detail.key);
+    customElements.whenDefined("rv-load-chart").then(() => {
+      const chart = document.getElementById("load-chart");
+      chart.chartData = [
+        { week: "Nov 3",  value: 4,  label: "4 charges" },
+        { week: "Nov 10", value: 7,  label: "7 charges" },
+        { week: "Nov 17", value: 5,  label: "5 charges" },
+        { week: "Nov 24", value: 9,  label: "9 charges" },
+        { week: "Dec 1",  value: 6,  label: "6 charges" },
+        { week: "Dec 8",  value: 8,  label: "8 charges" },
+        { week: "Dec 15", value: 3,  label: "3 charges" },
+        { week: "Dec 22", value: 11, label: "11 charges" },
+      ];
+    });
+
+    // Event logging
+    const dzLog    = document.getElementById("dz-log");
+    const graveLog = document.getElementById("grave-log");
+    const layLog   = document.getElementById("lay-log");
+
+    document.getElementById("demo-dz").addEventListener("rv-file", (e) => {
+      dzLog.textContent = `rv-file: "${e.detail.name}" (${e.detail.text.length} bytes)`;
+    });
+
+    document.querySelectorAll("rv-grave").forEach((el) => {
+      el.addEventListener("rv-lay-to-rest", (e) => {
+        graveLog.textContent = `rv-lay-to-rest: key="${e.detail.key}"`;
+      });
+      el.addEventListener("rv-keep", (e) => {
+        graveLog.textContent = `rv-keep: key="${e.detail.key}"`;
+      });
+    });
+
+    document.querySelector("rv-lay-to-rest").addEventListener("rv-confirmed-lay", (e) => {
+      layLog.textContent = `rv-confirmed-lay: key="${e.detail.key}"`;
+    });
+    document.querySelector("rv-lay-to-rest").addEventListener("rv-keep", (e) => {
+      layLog.textContent = `rv-keep: key="${e.detail.key}"`;
     });
   </script>
 </body>

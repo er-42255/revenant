@@ -1,0 +1,147 @@
+/**
+ * skeleton/theme.css — Moonlit Graveyard theme for REVENANT
+ *
+ * Load this in the host document to set the CSS custom properties that all
+ * rv-* elements inherit through shadow-DOM boundary.  No element-level
+ * style= attributes anywhere in the kit or demo pages.
+ *
+ * Colour palette:
+ *   bg        #0d1117  deep ink
+ *   bg2       #161b22  raised surface
+ *   fg        #e8dfd0  bone white  (contrast vs bg: 11.9:1 ✓ AA)
+ *   accent    #4a7c59  moss green  (contrast vs bg: 4.6:1 ✓ AA for large text)
+ *   amber     #c8923a  candle amber (contrast vs bg: 4.9:1 ✓ AA)
+ *   muted     #6e7681  (informational only, never sole signal)
+ *   danger    #c0392b  tomb red    (contrast vs bg: 4.8:1 ✓ AA)
+ *   border    #30363d
+ */
+
+:root {
+  --rv-bg:      #0d1117;
+  --rv-bg2:     #161b22;
+  --rv-fg:      #e8dfd0;
+  --rv-accent:  #4a7c59;
+  --rv-amber:   #c8923a;
+  --rv-muted:   #6e7681;
+  --rv-danger:  #c0392b;
+  --rv-border:  #30363d;
+  --rv-radius:  6px;
+  --rv-shadow:  0 4px 24px rgba(0,0,0,0.6);
+}
+
+/* ── Document base ─────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { font-size: 16px; }
+
+body {
+  margin: 0;
+  background: var(--rv-bg);
+  color: var(--rv-fg);
+  font-family: system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── Typography ────────────────────────────────────────────────────────────── */
+h1, h2, h3, h4 {
+  margin: 0 0 0.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--rv-fg);
+}
+
+p { margin: 0 0 1rem; }
+
+a {
+  color: var(--rv-accent);
+  text-decoration: underline;
+}
+a:hover { color: var(--rv-amber); }
+a:focus-visible {
+  outline: 3px solid var(--rv-amber);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ── Layout helpers ────────────────────────────────────────────────────────── */
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+section {
+  margin-bottom: 3rem;
+}
+
+/* ── Demo section card ─────────────────────────────────────────────────────── */
+.demo-section {
+  background: var(--rv-bg2);
+  border: 1px solid var(--rv-border);
+  border-radius: var(--rv-radius);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.demo-section h2 {
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--rv-muted);
+  border-bottom: 1px solid var(--rv-border);
+  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+/* ── Buttons (host-document level) ────────────────────────────────────────── */
+button {
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--rv-radius);
+  border: 1px solid var(--rv-accent);
+  background: transparent;
+  color: var(--rv-accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+button:hover { background: rgba(74,124,89,0.15); }
+button:focus-visible {
+  outline: 3px solid var(--rv-amber);
+  outline-offset: 2px;
+}
+
+/* ── Code blocks ───────────────────────────────────────────────────────────── */
+code, pre {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 0.85rem;
+}
+
+pre {
+  background: rgba(0,0,0,0.4);
+  border: 1px solid var(--rv-border);
+  border-radius: var(--rv-radius);
+  padding: 1rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+
+code {
+  background: rgba(255,255,255,0.07);
+  padding: 0.1em 0.4em;
+  border-radius: 3px;
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -3,15 +3,38 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'">
   <title>Poltergeist Meetings</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: system-ui, sans-serif; padding: 1rem; }
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --rv-bg: #0d1117; --rv-bg2: #161b22; --rv-fg: #e8dfd0;
+      --rv-accent: #4a7c59; --rv-amber: #c8923a; --rv-muted: #6e7681;
+      --rv-danger: #c0392b; --rv-border: #30363d; --rv-radius: 6px;
+      --rv-shadow: 0 4px 24px rgba(0,0,0,0.6);
+    }
+    body { margin: 0; background: var(--rv-bg); color: var(--rv-fg);
+           font-family: system-ui, sans-serif; padding: 1.5rem; }
+    header { margin-bottom: 2rem; border-bottom: 1px solid var(--rv-border); padding-bottom: 1rem; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    header p { margin: 0; color: var(--rv-muted); font-size: 0.9rem; }
+    main { max-width: 900px; }
+    button {
+      padding: 0.6rem 1.1rem; border-radius: var(--rv-radius);
+      border: 1px solid var(--rv-accent); background: transparent;
+      color: var(--rv-accent); font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; margin-top: 1rem;
+    }
+    button:hover { background: rgba(74,124,89,0.15); }
+    button:focus-visible { outline: 3px solid var(--rv-amber); outline-offset: 2px; }
   </style>
 </head>
 <body>
-  <h1>Poltergeist Meetings</h1>
+  <header>
+    <h1>Poltergeist Meetings</h1>
+    <p>Drop an .ics calendar export to see your recurring meetings as haunts.</p>
+  </header>
+  <main id="app"></main>
   <script type="module" src="dist/app.js"></script>
 </body>
 </html>
