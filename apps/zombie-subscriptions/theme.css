@@ -1,0 +1,86 @@
+/* Zombie Subscriptions theme */
+:root {
+  --rv-bg: #1d1712;
+  --rv-fg: #f5f1ed;
+  --rv-accent: #7bd88f;
+  --rv-muted: #8b7f78;
+  --rv-danger: #d64545;
+  --rv-radius: 4px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --rv-bg: #f5f1ed;
+    --rv-fg: #1d1712;
+    --rv-muted: #8b7f78;
+  }
+}
+
+/* Shambling idle animation */
+@keyframes shamble {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  rv-grave {
+    animation: shamble 2s ease-in-out infinite;
+  }
+}
+
+body {
+  background: var(--rv-bg);
+  color: var(--rv-fg);
+  font-family: system-ui, sans-serif;
+}
+
+#header {
+  margin-bottom: 2rem;
+}
+
+#header h2 {
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+#stats {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+
+#crypt {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.laid-to-rest {
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--rv-muted);
+}
+
+.laid-to-rest h3 {
+  color: var(--rv-muted);
+  font-size: 0.9rem;
+}
+
+button {
+  background: var(--rv-accent);
+  color: var(--rv-bg);
+  border: none;
+  padding: 0.75rem 1rem;
+  border-radius: var(--rv-radius);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+button:hover {
+  opacity: 0.85;
+}
+
+button:active {
+  transform: scale(0.98);
+}
