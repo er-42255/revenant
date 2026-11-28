@@ -173,36 +173,27 @@ function mapData(rows: any[], dateCol: string, descCol: string, amtCol: string, 
   state.occurrences = occurrences;
   state.rows = rows;
 
-  showStats(used, credits, unparseable);
-  showCrypt();
+  showCrypt(used, credits, unparseable);
 }
 
-function showStats(used: number, credits: number, unparseable: number) {
-  const html = `
-    <div id="header">
-      <h2>Zombie Subscriptions</h2>
-      <p>Rows used: ${used} | Credits skipped: ${credits} | Unparseable: ${unparseable}</p>
-    </div>
-  `;
-  document.body.innerHTML = html;
-}
-
-function showCrypt() {
+function showCrypt(usedRowCount: number, creditsRowCount: number, unparseableRowCount: number) {
   state.groups = groupBy(state.occurrences);
   const result = detectAll(state.groups, normalize);
-  state.series = result.series.sort((a, b) => b.annualToll - a.annualToll);
+  state.series = result.series;
 
-  const totalToll = state.series
-    .filter((s) => !state.laid.has(s.key))
-    .reduce((sum, s) => sum + (state.kept.has(s.key) ? 0 : s.annualToll), 0);
-
+  // Sort: by stability (stable first), then by annual toll (highest first)
   const graves = state.series
     .filter((s) => !state.laid.has(s.key))
     .sort((a, b) => {
-      const aStable = state.kept.has(a.key) ? 1 : 0;
-      const bStable = state.kept.has(b.key) ? 1 : 0;
-      if (aStable !== bStable) return aStable - bStable;
-      return a.stability - b.stability;
+      const aKept = state.kept.has(a.key) ? 1 : 0;
+      const bKept = state.kept.has(b.key) ? 1 : 0;
+      if (aKept !== bKept) return aKept - bKept;
+
+      const aStable = a.stability >= 0.8 ? 1 : 0;
+      const bStable = b.stability >= 0.8 ? 1 : 0;
+      if (aStable !== bStable) return bStable - aStable;
+
+      return b.annualToll - a.annualToll;
     });
 
   const findings: Record<string, Finding[]> = {};
@@ -210,13 +201,18 @@ function showCrypt() {
     findings[s.key] = rules(s, state.series);
   }
 
+  const totalToll = graves
+    .filter((s) => !state.kept.has(s.key))
+    .reduce((sum, s) => sum + s.annualToll, 0);
+
   let html = `
     <div id="header">
       <h2>Zombie Subscriptions</h2>
       <div id="stats">
-        <strong>${state.series.length}</strong> graves rising | <strong>$${totalToll.toFixed(2)}</strong>/year
-        <br><small><a href="https://www.crresearch.com/blog/subscription-service-statistics-and-costs/" target="_blank">C+R Research: consumers underestimate by 155%</a></small>
+        <strong>${graves.length}</strong> graves rising | <strong>$${totalToll.toFixed(2)}</strong>/year
+        <br><small>Survey data: <a href="https://www.crresearch.com/blog/subscription-service-statistics-and-costs/" target="_blank">C+R Research: consumers underestimate by 155%</a></small>
       </div>
+      <small>Rows: ${usedRowCount} used | ${creditsRowCount} credits | ${unparseableRowCount} unparseable</small>
     </div>
     <div id="crypt">
   `;
@@ -225,18 +221,22 @@ function showCrypt() {
     const isKept = state.kept.has(s.key);
     const sparkline = s.amounts.slice(-6).map((a) => `${a.toFixed(0)}`).join(" ");
     const finds = findings[s.key] || [];
-    const findHtml = finds.map((f) => `<small>${f.message}</small>`).join("<br>");
+    const findHtml = finds.map((f) => `<small>⚠ ${f.message}</small>`).join("<br>");
+    const stability = s.stability >= 0.8 ? "stable" : "irregular";
+    const keptBg = isKept ? " style='opacity: 0.6;'" : "";
 
     html += `
-      <div class="grave" data-key="${s.key}">
+      <div class="grave" data-key="${s.key}"${keptBg}>
         <h3>${s.label}</h3>
-        <div>Cadence: ${s.cadence}</div>
+        <div>Cadence: ${s.cadence} (${stability})</div>
         <div>Amount: $${s.typicalAmount.toFixed(2)} (${sparkline})</div>
-        <div>Annual: $${s.annualToll.toFixed(2)}</div>
+        <div>Annual: <strong>$${s.annualToll.toFixed(2)}</strong></div>
         <div><small>${s.explain}</small></div>
         ${findHtml ? `<div>${findHtml}</div>` : ""}
-        <button class="lay-btn" data-key="${s.key}">Lay to rest</button>
-        <button class="keep-btn" data-key="${s.key}">${isKept ? "Un-keep" : "Keep (rent)"}</button>
+        <div>
+          <button class="lay-btn" data-key="${s.key}">Lay to rest</button>
+          <button class="keep-btn" data-key="${s.key}">${isKept ? "Un-keep" : "Keep"}</button>
+        </div>
       </div>
     `;
   }
@@ -248,7 +248,7 @@ function showCrypt() {
     const freedToll = laidSeries.reduce((sum, s) => sum + s.annualToll, 0);
     html += `
       <div class="laid-to-rest">
-        <h3>Laid to rest: $${freedToll.toFixed(2)}/year freed</h3>
+        <h3>⚰️ Laid to rest: $${freedToll.toFixed(2)}/year freed</h3>
         <div>${laidSeries.map((s) => s.label).join(", ")}</div>
       </div>
     `;
@@ -271,7 +271,7 @@ function showCrypt() {
       } else {
         state.kept.add(key);
       }
-      showCrypt();
+      showCrypt(usedRowCount, creditsRowCount, unparseableRowCount);
     });
   });
 }
@@ -286,6 +286,7 @@ function showLayToRest(key: string) {
     <div id="lay-modal">
       <div class="modal-content">
         <h2>Lay to rest: ${series.label}</h2>
+        <p>Next charge: ${series.nextDate} (~$${series.typicalAmount.toFixed(2)})</p>
         <h3>Cancellation Checklist</h3>
         <ul>
           <li><input type="checkbox"> Find your account in app store or online</li>
@@ -297,7 +298,7 @@ function showLayToRest(key: string) {
         </ul>
         <button id="download-ics">Download reminder (${nextDate})</button>
         <button id="confirm-lay">Mark laid to rest</button>
-        <button id="cancel-lay">Cancel</button>
+        <button id="cancel-lay">Back</button>
       </div>
     </div>
   `;
@@ -322,11 +323,21 @@ function showLayToRest(key: string) {
 
   document.getElementById("confirm-lay")?.addEventListener("click", () => {
     state.laid.add(key);
-    showCrypt();
+    state.kept.delete(key);
+    // Recalculate counts
+    let usedRowCount = 0, creditsRowCount = 0, unparseableRowCount = 0;
+    for (const row of state.rows) {
+      if (parseDate(row.date) && parseAmount(row.description) > 0) usedRowCount++;
+    }
+    showCrypt(usedRowCount, creditsRowCount, unparseableRowCount);
   });
 
   document.getElementById("cancel-lay")?.addEventListener("click", () => {
-    showCrypt();
+    let usedRowCount = 0, creditsRowCount = 0, unparseableRowCount = 0;
+    for (const row of state.rows) {
+      if (parseDate(row.date) && parseAmount(row.description) > 0) usedRowCount++;
+    }
+    showCrypt(usedRowCount, creditsRowCount, unparseableRowCount);
   });
 }
 
