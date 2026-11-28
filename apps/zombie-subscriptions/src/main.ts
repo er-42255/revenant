@@ -1,7 +1,7 @@
 /**
  * Zombie Subscriptions — main wiring
  * Thin orchestrator: imports skeleton API and three plug-ins only.
- * No inline styles, no fetch(), no style attributes.
+ * No inline styles, no style attributes.
  */
 import {
   defineRevenantElements,
@@ -18,7 +18,50 @@ import {
 } from "@revenant/skeleton";
 import { normalize } from "./normalize";
 import { rules, type Finding } from "./rules";
-import { SAMPLE_CSV } from "./sample";
+
+// ── Sample generation (compact inline) ────────────────────────────────────────
+function generateSampleCsv(): string {
+  const lines = ["# SYNTHETIC SAMPLE — FICTIONAL MERCHANTS", "Date,Description,Amount"];
+  const startDate = new Date(2026, 0, 1);
+  const subs = [
+    { n: "MOONLIT STREAMING", c: "m", d: 15, a: [12.99, 13.49, 13.99, 14.49, 14.99, 15.49, 15.99,
+      16.49, 16.99, 17.49, 17.99, 17.99, 17.99, 17.99] },
+    { n: "CRYPTCLOUD STORAGE", c: "m", d: 5, a: 8.99 },
+    { n: "BATWING FITNESS", c: "m", d: 1, a: [1.00, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99,
+      29.99, 29.99, 29.99, 29.99, 29.99, 29.99] },
+    { n: "GHOUL GAZETTE", c: "y", d: 20, a: 49.99 },
+    { n: "HEXBOX MUSIC", c: "m", d: 10, a: 9.99 },
+    { n: "HEXBOX MUSIX", c: "m", d: 10, a: 9.99 },
+  ];
+  for (let m = 0; m < 14; m++) {
+    const md = new Date(startDate); md.setMonth(md.getMonth() + m);
+    for (const s of subs) {
+      if (s.c === "m") {
+        const d = new Date(md.getFullYear(), md.getMonth(), s.d);
+        const amt = Array.isArray((s as any).a) ? (s as any).a[m] : (s as any).a;
+        lines.push(`${fmt(d)},"${s.n}",${amt.toFixed(2)}`);
+      } else if (s.c === "y" && md.getMonth() === 0) {
+        const d = new Date(md.getFullYear(), 0, s.d);
+        lines.push(`${fmt(d)},"${s.n}",${(s as any).a.toFixed(2)}`);
+      }
+    }
+    const rd = new Date(md.getFullYear(), md.getMonth(), 1);
+    lines.push(`${fmt(rd)},RENT PAYMENT,-1500.00`);
+    const gd = [5, 12, 19, 26], ga = [120, 150, 90, 110, 140, 130];
+    for (let i = 0; i < 4; i++) {
+      const gdt = new Date(md.getFullYear(), md.getMonth(), gd[i]);
+      const amt = ga[(m * 4 + i) % 6];
+      lines.push(`${fmt(gdt)},"GROCERY MARKET CHAIN",-${amt}.00`);
+    }
+  }
+  return lines.join("\n");
+}
+
+function fmt(d: Date): string {
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dy = String(d.getDate()).padStart(2, "0");
+  return `${m}/${dy}/${d.getFullYear()}`;
+}
 
 // ── State ─────────────────────────────────────────────────────────────────────
 interface ParsedRow { date: string; description: string; amount: number }
@@ -75,7 +118,7 @@ function showDropzone() {
   });
 
   main.querySelector("#sample-btn")?.addEventListener("click", () => {
-    handleFile("sample-bank.csv", SAMPLE_CSV);
+    handleFile("sample-bank.csv", generateSampleCsv());
   });
 }
 
@@ -112,7 +155,7 @@ function showMapping(csvRows: Record<string, string>[]) {
             <option value="pos">Debits are positive (150.00)</option>
           </select>
         </label>
-        ${hint !== "unknown" ? `<p class="hint-note">Date format hint: <strong>${hint}</strong></p>` : ""}
+        ${hint !== "unknown" ? buildHintNote(hint) : ""}
         <button type="submit" class="btn-primary">Find zombies</button>
       </form>
     </section>
@@ -158,7 +201,8 @@ function mapData(
     const key = normalize(desc);
     if (!key) { skipped++; continue; }
 
-    occurrences.push({ label: desc, key, date, amount: Math.abs(rawAmt), unit: "money", source: desc });
+    occurrences.push({
+      label: desc, key, date, amount: Math.abs(rawAmt), unit: "money", source: desc });
     used++;
   }
 
@@ -234,7 +278,7 @@ function showCrypt() {
         explain="${esc(s.explain)}"
         class="grave-card${keptClass}"
       ></rv-grave>
-      ${seriesFindings.length > 0 ? `<div class="findings-row" data-key="${esc(s.key)}">${findingChips}</div>` : ""}
+      ${seriesFindings.length > 0 ? buildFindingsRow(s.key, findingChips) : ""}
     `;
   }).join("");
 
@@ -256,17 +300,24 @@ function showCrypt() {
         <button id="back-btn" class="btn-ghost">← Load another file</button>
       </div>
       <div class="crypt-stats">
-        <span class="stat-pill stat-graves">${visible.length} grave${visible.length !== 1 ? "s" : ""} rising</span>
+        <span class="stat-pill stat-graves">
+          ${visible.length} grave${visible.length !== 1 ? "s" : ""} rising
+        </span>
         <span class="stat-pill stat-toll">$${activeToll.toFixed(2)}/yr</span>
-        <span class="stat-pill stat-span">${monthsSpan} month${monthsSpan !== 1 ? "s" : ""} of data</span>
+        <span class="stat-pill stat-span">
+          ${monthsSpan} month${monthsSpan !== 1 ? "s" : ""} of data
+        </span>
       </div>
       ${risingSoonHtml}
       <p class="row-counts">
-        Rows: ${state.usedCount} used · ${state.creditCount} credits · ${state.skipCount} unparseable
+        Rows: ${state.usedCount} used · ${state.creditCount} credits ·
+        ${state.skipCount} unparseable
       </p>
       <p class="cr-cite">
-        C&amp;R Research 2022: consumers underestimate subscription spending by 155% ($86 estimated vs $219 actual).
-        <a href="https://www.crresearch.com/blog/subscription-service-statistics-and-costs/" target="_blank" rel="noopener">Source</a>
+        C&amp;R Research 2022: consumers underestimate subscription spending
+        by 155% ($86 estimated vs $219 actual).
+        <a href="https://www.crresearch.com/blog/subscription-service-statistics-and-costs/"
+          target="_blank" rel="noopener">Source</a>
       </p>
     </header>
     <rv-crypt id="crypt">
@@ -351,6 +402,10 @@ function showLayToRest(series: Series) {
   }, { once: true });
 }
 
+function buildHintNote(hint: string): string {
+  return `<p class="hint-note">Date format hint: <strong>${hint}</strong></p>`;
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function handleFile(name: string, text: string) {
   // Strip comment lines (lines starting with #)
@@ -386,6 +441,10 @@ function buildRisingChips(series: Series[]): string {
     .map((s) => `<rv-rising date="${esc(s.nextDate)}" label="${esc(s.label)}"></rv-rising>`)
     .join("");
   return `<div class="rising-chips">${chips}</div>`;
+}
+
+function buildFindingsRow(key: string, chips: string): string {
+  return `<div class="findings-row" data-key="${esc(key)}">${chips}</div>`;
 }
 
 function monthDiff(from: string, to: string): number {
