@@ -19,8 +19,9 @@ defineRevenantElements();
 interface SeriesWithSource extends Series {
   source: "from RRULE" | "detected from repeats";
   findings: Finding[];
-  kept?: boolean;
 }
+
+const keptSeries = new Set<string>();
 
 function getToday(): string {
   return new Date().toISOString().slice(0, 10);
@@ -120,9 +121,16 @@ function renderApp(series: SeriesWithSource[], today: string) {
     return;
   }
 
-  const freed = series.reduce((s, x) => s + x.annualToll, 0).toFixed(1);
+  // Calculate freed hours excluding kept series
+  const freed = series
+    .filter((s) => !keptSeries.has(s.key))
+    .reduce((s, x) => s + x.annualToll, 0)
+    .toFixed(1);
+  
   const graves = series
-    .map((s) => `<rv-grave 
+    .map((s) => {
+      const isKept = keptSeries.has(s.key);
+      return `<rv-grave 
         data-key="${s.key}"
         name="${s.label.replace(/"/g, "&quot;")}" 
         cadence="${s.cadence}"
@@ -131,8 +139,10 @@ function renderApp(series: SeriesWithSource[], today: string) {
         toll-unit="hrs/yr"
         stability="${s.stability.toFixed(2)}" 
         explain="${s.explain.replace(/"/g, "&quot;")}"
-        source="${s.source === "from RRULE" ? "RRULE" : "detected"}">
-      </rv-grave>`)
+        source="${s.source === "from RRULE" ? "RRULE" : "detected"}"
+        class="${isKept ? "kept" : ""}">
+      </rv-grave>`;
+    })
     .join("");
 
   app.innerHTML = `
@@ -165,7 +175,7 @@ function renderApp(series: SeriesWithSource[], today: string) {
   document.querySelectorAll("rv-grave").forEach((g) => {
     g.addEventListener("click", () => {
       const s = series.find((x) => x.key === (g as any).getAttribute("data-key"));
-      if (s) showLayToRest(s);
+      if (s) showLayToRest(s, series, today);
     });
   });
 }
@@ -233,7 +243,11 @@ function computeWeekGrid(series: SeriesWithSource[], today: string) {
   return cells;
 }
 
-function showLayToRest(s: SeriesWithSource) {
+function showLayToRest(
+  s: SeriesWithSource,
+  series: SeriesWithSource[],
+  today: string
+) {
   const dialog = document.getElementById("lay-to-rest-dialog");
   const name = document.getElementById("dialog-series-name");
   const drafts = document.getElementById("dialog-drafts");
@@ -281,7 +295,13 @@ function showLayToRest(s: SeriesWithSource) {
     });
   }
 
-  if (keep) keep.onclick = () => dialog?.classList.remove("active");
+  if (keep) {
+    keep.onclick = () => {
+      keptSeries.add(s.key);
+      dialog?.classList.remove("active");
+      renderApp(series, today);
+    };
+  }
   if (close) close.onclick = () => dialog?.classList.remove("active");
 
   dialog?.classList.add("active");

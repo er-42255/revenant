@@ -1,4 +1,9 @@
 /* Poltergeist Meetings — spectral violet on midnight */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 :root {
   --rv-bg: #0f0c1d;
   --rv-bg2: #17141f;
@@ -201,4 +206,8 @@ button:focus-visible {
   flex: 1;
   margin-top: 0;
   margin-bottom: 0;
+}
+
+rv-grave.kept {
+  opacity: 0.6;
 }
