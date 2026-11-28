@@ -5,8 +5,10 @@ import {
   detectAll,
   groupBy,
   addDays,
+  weekGrid,
   type Occurrence,
   type Series,
+  type Cell,
 } from "@revenant/skeleton";
 import { normalize } from "./normalize";
 import { rules, type Finding } from "./rules";
@@ -17,6 +19,7 @@ defineRevenantElements();
 interface SeriesWithSource extends Series {
   source: "from RRULE" | "detected from repeats";
   findings: Finding[];
+  kept?: boolean;
 }
 
 function getToday(): string {
@@ -60,7 +63,10 @@ function handleFile(_n: string, text: string) {
     }
 
     if (ev.rrule) {
-      const instances = expandEvent(ev, from, to);
+      // Normalize dtstart to date-only format for expandEvent
+      const dateOnlyStart = ev.dtstart ? ev.dtstart.slice(0, 10) : ev.dtstart;
+      const normalizedEv = { ...ev, dtstart: dateOnlyStart };
+      const instances = expandEvent(normalizedEv, from, to);
       for (const date of instances) {
         rruleOcc.push({
           key: normalize(ev.summary),
@@ -191,17 +197,30 @@ function computeWeekGrid(series: SeriesWithSource[], today: string) {
   const cells: Array<{day: number; hour: number; label: string; count: number}> = [];
   const map = new Map<string, {label: string; count: number}>();
 
+  // Find Monday of this week
+  const todayDate = new Date(today + "T00:00:00Z");
+  const dow = todayDate.getUTCDay();
+  const diff = dow === 0 ? -6 : 1 - dow;
+  const mondayDate = new Date(todayDate);
+  mondayDate.setUTCDate(todayDate.getUTCDate() + diff);
+  
   for (const s of series) {
     for (const d of s.dates) {
-      if (d < today || d >= addDays(today, 7)) continue;
-      const date = new Date(d + "T00:00:00Z");
-      const dow = date.getUTCDay();
+      const eventDate = new Date(d + "T00:00:00Z");
+      if (eventDate < mondayDate) continue;
+      
+      const sundayDate = new Date(mondayDate);
+      sundayDate.setUTCDate(mondayDate.getUTCDate() + 7);
+      if (eventDate >= sundayDate) continue;
+
+      const dayOfWeek = eventDate.getUTCDay();
       let h = 9;
       if (d.includes(" ")) {
-        const hh = parseInt(d.split(" ")[1].slice(0, 2));
+        const timePart = d.split(" ")[1];
+        const hh = parseInt(timePart.slice(0, 2));
         if (!isNaN(hh)) h = hh;
       }
-      const k = `${dow}-${h}`;
+      const k = `${dayOfWeek}-${h}`;
       const ex = map.get(k) || {label: s.label, count: 0};
       map.set(k, {label: ex.label, count: ex.count + 1});
     }
