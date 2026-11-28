@@ -27,6 +27,16 @@ function getToday(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function formatDateEnUS(dateStr: string): string {
+  if (!dateStr) return "";
+  const date = new Date(dateStr + "T00:00:00Z");
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
 function showDropzone() {
   const app = document.getElementById("app");
   if (!app) return;
@@ -134,7 +144,7 @@ function renderApp(series: SeriesWithSource[], today: string) {
         data-key="${s.key}"
         name="${s.label.replace(/"/g, "&quot;")}" 
         cadence="${s.cadence}"
-        next="${s.nextDate}" 
+        next="${formatDateEnUS(s.nextDate)}" 
         toll="${s.annualToll.toFixed(0)}" 
         toll-unit="hrs/yr"
         stability="${s.stability.toFixed(2)}" 
