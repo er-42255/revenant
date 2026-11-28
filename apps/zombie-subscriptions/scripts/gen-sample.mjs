@@ -2,6 +2,11 @@
 /**
  * Generate a synthetic bank statement sample for Zombie Subscriptions
  * 14 months of data with fictional merchants
+ *
+ * Writes:
+ *   samples/sample-bank.csv   — raw CSV for download / reference
+ *   src/sample.ts             — TypeScript module exporting the same CSV text
+ *                               so the app can embed it without network fetch
  */
 
 import fs from "fs";
@@ -9,115 +14,96 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const samplesDir = path.join(__dirname, "..", "samples");
+const appRoot   = path.join(__dirname, "..");
+const samplesDir = path.join(appRoot, "samples");
+const srcDir     = path.join(appRoot, "src");
 
-// Ensure samples directory exists
-if (!fs.existsSync(samplesDir)) {
-  fs.mkdirSync(samplesDir, { recursive: true });
-}
+// Ensure directories exist
+if (!fs.existsSync(samplesDir)) fs.mkdirSync(samplesDir, { recursive: true });
+if (!fs.existsSync(srcDir))     fs.mkdirSync(srcDir,     { recursive: true });
 
-// Generate 14 months of data starting from Jan 2026
-const startDate = new Date(2026, 0, 1);
-const rows = [];
-
-// Header
-rows.push("Date,Description,Amount");
-
-// Track recurring subscriptions with their dates
-const subscriptions = [
-  { name: "MOONLIT STREAMING", cadence: "monthly", day: 15, startAmount: 12.99, increment: 0.5 },
-  { name: "CRYPTCLOUD STORAGE", cadence: "monthly", day: 5, amount: 8.99 },
-  { name: "BATWING FITNESS", cadence: "monthly", day: 1, startAmount: 1.0, riseMonth: 1 },
-  { name: "GHOUL GAZETTE", cadence: "yearly", day: 20, startMonth: 1, amount: 49.99 },
-  { name: "HEXBOX MUSIC", cadence: "monthly", day: 10, amount: 9.99 },
-  { name: "HEXBOX MUSIX", cadence: "monthly", day: 10, amount: 9.99 }, // Duplicate spelling
-];
-
-// Noise: regular groceries and rent
-const noiseItems = [
-  { name: "GROCERY MARKET", amounts: [120, 150, 90, 110, 140, 130] },
-  { name: "RENT PAYMENT", amount: 1500 },
-];
-
-// Generate transactions for 14 months
-for (let month = 0; month < 14; month++) {
-  const date = new Date(startDate);
-  date.setMonth(date.getMonth() + month);
-
-  // Subscriptions
-  for (const sub of subscriptions) {
-    if (sub.cadence === "monthly") {
-      const txDate = new Date(date);
-      txDate.setDate(sub.day);
-      if (txDate <= new Date()) {
-        let amount = sub.amount || sub.startAmount;
-        if (sub.name === "MOONLIT STREAMING") {
-          amount += month * sub.increment;
-        } else if (sub.name === "BATWING FITNESS" && month >= sub.riseMonth) {
-          amount = 29.99;
-        }
-        rows.push(
-          `${formatDate(txDate)},"${sub.name}",${amount.toFixed(2)}`
-        );
-      }
-    } else if (sub.cadence === "yearly") {
-      if (date.getMonth() === sub.startMonth) {
-        const txDate = new Date(date);
-        txDate.setDate(sub.day);
-        if (txDate <= new Date()) {
-          rows.push(
-            `${formatDate(txDate)},"${sub.name}",${sub.amount.toFixed(2)}`
-          );
-        }
-      }
-    }
-  }
-
-  // Noise: rent on day 1
-  if (date <= new Date()) {
-    const rentDate = new Date(date);
-    rentDate.setDate(1);
-    rows.push(`${formatDate(rentDate)},RENT PAYMENT,-${noiseItems[1].amount}.00`);
-  }
-
-  // Noise: groceries on random days
-  if (date <= new Date()) {
-    const groceryDates = [5, 12, 19, 26];
-    for (const day of groceryDates) {
-      const gDate = new Date(date);
-      gDate.setDate(day);
-      if (gDate <= new Date()) {
-        const amount = noiseItems[0].amounts[Math.floor(Math.random() * noiseItems[0].amounts.length)];
-        rows.push(
-          `${formatDate(gDate)},"GROCERY MARKET CHAIN",-${amount}.00`
-        );
-      }
-    }
-  }
-}
-
-// Shuffle rows (keep header first)
-const header = rows.shift();
-for (let i = rows.length - 1; i > 0; i--) {
-  const j = Math.floor(Math.random() * (i + 1));
-  [rows[i], rows[j]] = [rows[j], rows[i]];
-}
-rows.unshift(header);
-
-// Write to file
-const csv = rows.join("\n");
-const outputPath = path.join(samplesDir, "sample-bank.csv");
-fs.writeFileSync(outputPath, csv, "utf8");
-
-// Add a label comment at top
-const labeledCsv = "# SYNTHETIC SAMPLE — FICTIONAL MERCHANTS\n" + csv;
-fs.writeFileSync(outputPath, labeledCsv, "utf8");
-
-console.log(`✓ Generated ${outputPath} (${rows.length - 1} transactions)`);
-
+// Deterministic date helper — no Math.random() shuffles for reproducibility
 function formatDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${m}/${d}/${y}`;
 }
+
+// Generate 14 months starting 2026-01-01
+const startDate = new Date(2026, 0, 1);
+const rows = [];
+
+// Header
+rows.push("Date,Description,Amount");
+
+const subscriptions = [
+  // Monthly with price creep: 12.99 → 17.99 over 14 months
+  { name: "MOONLIT STREAMING",   cadence: "monthly",  day: 15, amounts: [
+      12.99, 13.49, 13.99, 14.49, 14.99, 15.49, 15.99, 16.49, 16.99, 17.49, 17.99, 17.99, 17.99, 17.99,
+    ] },
+  // Monthly stable
+  { name: "CRYPTCLOUD STORAGE",  cadence: "monthly",  day: 5,  amount: 8.99 },
+  // Monthly rising from trial
+  { name: "BATWING FITNESS",     cadence: "monthly",  day: 1,  amounts: [
+      1.00, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99, 29.99,
+    ] },
+  // Yearly
+  { name: "GHOUL GAZETTE",       cadence: "yearly",   month: 1, day: 20, amount: 49.99 },
+  // Monthly — two near-identical spellings (duplicate-haunting)
+  { name: "HEXBOX MUSIC",        cadence: "monthly",  day: 10, amount: 9.99 },
+  { name: "HEXBOX MUSIX",        cadence: "monthly",  day: 10, amount: 9.99 },
+];
+
+// Noise
+const groceryDays = [5, 12, 19, 26];
+const groceryAmounts = [120, 150, 90, 110, 140, 130];
+
+for (let month = 0; month < 14; month++) {
+  const monthDate = new Date(startDate);
+  monthDate.setMonth(monthDate.getMonth() + month);
+
+  for (const sub of subscriptions) {
+    if (sub.cadence === "monthly") {
+      const txDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), sub.day);
+      const amount = sub.amounts ? sub.amounts[month] : sub.amount;
+      rows.push(`${formatDate(txDate)},"${sub.name}",${amount.toFixed(2)}`);
+    } else if (sub.cadence === "yearly" && monthDate.getMonth() === sub.month) {
+      const txDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), sub.day);
+      rows.push(`${formatDate(txDate)},"${sub.name}",${sub.amount.toFixed(2)}`);
+    }
+  }
+
+  // Rent (keep — debit is negative)
+  const rentDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
+  rows.push(`${formatDate(rentDate)},RENT PAYMENT,-1500.00`);
+
+  // Groceries
+  for (let i = 0; i < groceryDays.length; i++) {
+    const gDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), groceryDays[i]);
+    const amount = groceryAmounts[(month * groceryDays.length + i) % groceryAmounts.length];
+    rows.push(`${formatDate(gDate)},"GROCERY MARKET CHAIN",-${amount}.00`);
+  }
+}
+
+const csv = rows.join("\n");
+const labeledCsv = "# SYNTHETIC SAMPLE — FICTIONAL MERCHANTS\n" + csv;
+
+// Write CSV
+const csvPath = path.join(samplesDir, "sample-bank.csv");
+fs.writeFileSync(csvPath, labeledCsv, "utf8");
+console.log(`✓ Generated ${csvPath} (${rows.length - 1} transactions)`);
+
+// Write TypeScript module
+//   The comment at the top of the CSV starts with #, which parseCsv treats as
+//   a comment/header line to skip.  We embed the same labeled CSV verbatim so
+//   the same parse path is exercised as when the user drops the real file.
+const tsContent = `// AUTO-GENERATED by scripts/gen-sample.mjs — do not edit by hand
+// SYNTHETIC SAMPLE — FICTIONAL MERCHANTS
+
+export const SAMPLE_CSV = ${JSON.stringify(labeledCsv)};
+`;
+
+const tsPath = path.join(srcDir, "sample.ts");
+fs.writeFileSync(tsPath, tsContent, "utf8");
+console.log(`✓ Generated ${tsPath}`);
