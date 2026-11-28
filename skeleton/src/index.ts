@@ -1,2 +1,2 @@
 // REVENANT skeleton public API
-// This is the only import path for apps
+export { toDays, fromDays, addDays, addMonthsClamped, weekday, diffDays } from "./core/civil";
