@@ -14,3 +14,11 @@ export {
   dateOrderHint,
   type CsvRow,
 } from "./adapters/csv";
+export {
+  parseIcs,
+  expandEvent,
+  writeReminderIcs,
+  unfold,
+  type IcsEvent,
+  type ReminderEvent,
+} from "./adapters/ics";
