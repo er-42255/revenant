@@ -5,6 +5,7 @@ export { detectSeries, detectAll, seriesFromRrule, type Cadence, type Series } f
 export { levenshtein } from "./core/text";
 export { weekGrid, type Cell } from "./core/week";
 export { parseAmount } from "./core/money";
+export { genSampleCsv } from "./core/sample";
 export {
   parseCsv,
   serializeCsv,
