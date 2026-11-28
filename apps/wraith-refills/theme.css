@@ -1,0 +1,98 @@
+/* Wraith Refills theme — medicine cabinet green on cream */
+:root {
+  --rv-primary: #4a9d6f;
+  --rv-bg: #faf7f2;
+  --rv-text: #2d2d2d;
+  --rv-border: #e0d5c7;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--rv-bg);
+  color: var(--rv-text);
+  margin: 0;
+  padding: 0;
+}
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+header {
+  margin-bottom: 2rem;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  color: var(--rv-primary);
+}
+
+.stats {
+  font-size: 0.9rem;
+  color: #666;
+}
+
+button {
+  background: var(--rv-primary);
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+button:hover {
+  opacity: 0.9;
+}
+
+button.btn-ghost {
+  background: transparent;
+  color: var(--rv-primary);
+  text-decoration: underline;
+}
+
+.findings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.chip {
+  display: inline-block;
+  background: #fff3e0;
+  color: #d84315;
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+  font-size: 0.85rem;
+}
+
+rv-dropzone {
+  display: block;
+  border: 2px dashed var(--rv-primary);
+  padding: 2rem;
+  text-align: center;
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+  background: rgba(74, 157, 111, 0.05);
+  cursor: pointer;
+}
+
+form label {
+  display: block;
+  margin: 1rem 0 0.5rem;
+}
+
+form select {
+  padding: 0.5rem;
+  border: 1px solid var(--rv-border);
+  border-radius: 0.25rem;
+}
+
+.ltr-section button {
+  display: block;
+  margin: 1rem 0;
+}
