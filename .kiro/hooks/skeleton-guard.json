@@ -1,0 +1,47 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Skeleton change re-tests both apps",
+      "description": "A change to the skeleton must not break either app: run the skeleton suite and both app suites whenever skeleton source changes.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)skeleton/src/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/run-hook.mjs skeleton-retest -- npm test --workspaces --silent"
+      },
+      "timeout": 240
+    },
+    {
+      "name": "App edits keep the contract",
+      "description": "After any app source edit: block deep imports into skeleton internals and check the 400-line app budget.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)apps/[^/]+/src/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/run-hook.mjs app-contract -- node scripts/check-boundaries.mjs && node scripts/check-app-size.mjs"
+      },
+      "timeout": 60
+    },
+    {
+      "name": "Open change requests reminder",
+      "description": "When a builder files a change request, tell the agent to stop that part and hand it to skeleton-keeper.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)skeleton/CHANGE_REQUESTS\\.md$",
+      "action": {
+        "type": "agent",
+        "prompt": "skeleton/CHANGE_REQUESTS.md changed. If you are an app builder, stop work on the part that needs the new API and continue with other tasks. If you are skeleton-keeper, implement the newest open CR with a test before anything else."
+      }
+    },
+    {
+      "name": "Full gate before stopping",
+      "description": "Before ending a turn: build everything, run all suites, boundaries and size checks.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "node scripts/run-hook.mjs full-gate -- npm run build --silent && npm test --workspaces --silent && node scripts/check-boundaries.mjs && node scripts/check-app-size.mjs"
+      },
+      "timeout": 300
+    }
+  ]
+}
