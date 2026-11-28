@@ -5,58 +5,24 @@ import {
   detectAll,
   groupBy,
   addDays,
-  weekGrid,
   type Occurrence,
   type Series,
-  type Cell,
 } from "@revenant/skeleton";
 import { normalize } from "./normalize";
-import { rules, type Finding } from "./rules";
+import { rules } from "./rules";
 import { SAMPLE_ICS } from "./sample";
 
 defineRevenantElements();
 
 interface SeriesWithSource extends Series {
   source: "from RRULE" | "detected from repeats";
-  findings: Finding[];
 }
 
 const keptSeries = new Set<string>();
 
-function getToday(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function formatDateEnUS(dateStr: string): string {
-  if (!dateStr) return "";
-  const date = new Date(dateStr + "T00:00:00Z");
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  }).format(date);
-}
-
-function showDropzone() {
-  const app = document.getElementById("app");
-  if (!app) return;
-  app.innerHTML = `
-    <rv-dropzone id="dz">Drop an .ics calendar export or click to upload</rv-dropzone>
-    <button id="sample-btn">Try the sample</button>
-  `;
-  document.querySelector<any>("#dz")?.addEventListener("rv-file", (e: any) =>
-    handleFile(e.detail.name, e.detail.text)
-  );
-  document.getElementById("sample-btn")?.addEventListener("click", loadSample);
-}
-
-function loadSample() {
-  handleFile("sample.ics", SAMPLE_ICS);
-}
-
-function handleFile(_n: string, text: string) {
+function handleFile(_: string, text: string) {
   const events = parseIcs(text);
-  const today = getToday();
+  const today = new Date().toISOString().slice(0, 10);
   const from = addDays(today, -365);
   const to = addDays(today, 56);
 
@@ -74,7 +40,6 @@ function handleFile(_n: string, text: string) {
     }
 
     if (ev.rrule) {
-      // Normalize dtstart to date-only format for expandEvent
       const dateOnlyStart = ev.dtstart ? ev.dtstart.slice(0, 10) : ev.dtstart;
       const normalizedEv = { ...ev, dtstart: dateOnlyStart };
       const instances = expandEvent(normalizedEv, from, to);
@@ -107,12 +72,10 @@ function handleFile(_n: string, text: string) {
     ...rruleSeries.map((s) => ({
       ...s,
       source: "from RRULE" as const,
-      findings: rules(s, [...rruleSeries, ...detectedSeries], today),
     })),
     ...detectedSeries.map((s) => ({
       ...s,
       source: "detected from repeats" as const,
-      findings: rules(s, [...rruleSeries, ...detectedSeries], today),
     })),
   ];
 
@@ -125,35 +88,90 @@ function renderApp(series: SeriesWithSource[], today: string) {
   if (!app) return;
 
   if (!series.length) {
-    app.innerHTML = `<p>No recurring meetings found.</p>
-      <button id="back">Back</button>`;
+    app.innerHTML = `<p>No recurring meetings found.</p><button id="back">Back</button>`;
     document.getElementById("back")?.addEventListener("click", showDropzone);
     return;
   }
 
-  // Calculate freed hours excluding kept series
   const freed = series
     .filter((s) => !keptSeries.has(s.key))
     .reduce((s, x) => s + x.annualToll, 0)
     .toFixed(1);
-  
+
+  const fmt = (d: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    }).format(new Date(d + "T00:00:00Z"));
+
   const graves = series
     .map((s) => {
       const isKept = keptSeries.has(s.key);
-      return `<rv-grave 
-        data-key="${s.key}"
-        name="${s.label.replace(/"/g, "&quot;")}" 
-        cadence="${s.cadence}"
-        next="${formatDateEnUS(s.nextDate)}" 
-        toll="${s.annualToll.toFixed(0)}" 
-        toll-unit="hrs/yr"
-        stability="${s.stability.toFixed(2)}" 
-        explain="${s.explain.replace(/"/g, "&quot;")}"
-        source="${s.source === "from RRULE" ? "RRULE" : "detected"}"
-        class="${isKept ? "kept" : ""}">
-      </rv-grave>`;
+      const esc = (v: string) => v.replace(/"/g, "&quot;");
+      const src = s.source === "from RRULE" ? "RRULE" : "detected";
+      const cls = isKept ? "kept" : "";
+      return `<rv-grave data-key="${s.key}" name="${esc(s.label)}"
+        cadence="${s.cadence}" next="${fmt(s.nextDate)}"
+        toll="${s.annualToll.toFixed(0)}" toll-unit="hrs/yr"
+        stability="${s.stability.toFixed(2)}" explain="${esc(s.explain)}"
+        source="${src}" class="${cls}"></rv-grave>`;
     })
     .join("");
+
+  // Compute weekly load data
+  const loadData = [];
+  for (let w = 0; w < 8; w++) {
+    const ws = addDays(today, w * 7);
+    const we = addDays(ws, 6);
+    let hours = 0;
+    for (const s of series) {
+      for (const occ of s.dates) {
+        if (occ >= ws && occ <= we) hours += s.typicalAmount / 60;
+      }
+    }
+    loadData.push({
+      week: ws,
+      value: Math.round(hours * 10) / 10,
+      label: `W${w + 1}`,
+    });
+  }
+
+  // Compute week grid data (Mon-Sun of this week, 24 hours)
+  const todayDate = new Date(today + "T00:00:00Z");
+  const dow = todayDate.getUTCDay();
+  const diff = dow === 0 ? -6 : 1 - dow;
+  const mondayDate = new Date(todayDate);
+  mondayDate.setUTCDate(todayDate.getUTCDate() + diff);
+
+  const cells = [];
+  const map = new Map<string, { label: string; count: number }>();
+
+  for (const s of series) {
+    for (const d of s.dates) {
+      const eventDate = new Date(d + "T00:00:00Z");
+      if (eventDate < mondayDate) continue;
+
+      const sundayDate = new Date(mondayDate);
+      sundayDate.setUTCDate(mondayDate.getUTCDate() + 7);
+      if (eventDate >= sundayDate) continue;
+
+      const dayOfWeek = eventDate.getUTCDay();
+      let h = 9;
+      if (d.includes(" ")) {
+        const hh = parseInt(d.split(" ")[1].slice(0, 2));
+        if (!isNaN(hh)) h = hh;
+      }
+      const k = `${dayOfWeek}-${h}`;
+      const ex = map.get(k) || { label: s.label, count: 0 };
+      map.set(k, { label: ex.label, count: ex.count + 1 });
+    }
+  }
+
+  for (const [k, v] of map) {
+    const [day, hour] = k.split("-").map(Number);
+    cells.push({ day, hour, label: v.label, count: v.count });
+  }
 
   app.innerHTML = `
     <div class="freed-hours">
@@ -174,11 +192,8 @@ function renderApp(series: SeriesWithSource[], today: string) {
     <button id="back">Back</button>
   `;
 
-  const chartEl = document.querySelector<any>("#load-chart");
-  if (chartEl) chartEl.chartData = computeWeeklyLoad(series, today);
-
-  const weekEl = document.querySelector<any>("#haunted-week");
-  if (weekEl) weekEl.weekData = computeWeekGrid(series, today);
+  document.querySelector<any>("#load-chart")!.chartData = loadData;
+  document.querySelector<any>("#haunted-week")!.weekData = cells;
 
   document.getElementById("back")?.addEventListener("click", showDropzone);
 
@@ -190,69 +205,6 @@ function renderApp(series: SeriesWithSource[], today: string) {
   });
 }
 
-function computeWeeklyLoad(
-  series: SeriesWithSource[],
-  today: string
-): Array<{ week: string; value: number; label: string }> {
-  const data = [];
-  for (let w = 0; w < 8; w++) {
-    const ws = addDays(today, w * 7);
-    const we = addDays(ws, 6);
-    let hours = 0;
-    for (const s of series) {
-      for (const occ of s.dates) {
-        if (occ >= ws && occ <= we) hours += s.typicalAmount / 60;
-      }
-    }
-    data.push({
-      week: ws,
-      value: Math.round(hours * 10) / 10,
-      label: `W${w + 1}`,
-    });
-  }
-  return data;
-}
-
-function computeWeekGrid(series: SeriesWithSource[], today: string) {
-  const cells: Array<{day: number; hour: number; label: string; count: number}> = [];
-  const map = new Map<string, {label: string; count: number}>();
-
-  // Find Monday of this week
-  const todayDate = new Date(today + "T00:00:00Z");
-  const dow = todayDate.getUTCDay();
-  const diff = dow === 0 ? -6 : 1 - dow;
-  const mondayDate = new Date(todayDate);
-  mondayDate.setUTCDate(todayDate.getUTCDate() + diff);
-  
-  for (const s of series) {
-    for (const d of s.dates) {
-      const eventDate = new Date(d + "T00:00:00Z");
-      if (eventDate < mondayDate) continue;
-      
-      const sundayDate = new Date(mondayDate);
-      sundayDate.setUTCDate(mondayDate.getUTCDate() + 7);
-      if (eventDate >= sundayDate) continue;
-
-      const dayOfWeek = eventDate.getUTCDay();
-      let h = 9;
-      if (d.includes(" ")) {
-        const timePart = d.split(" ")[1];
-        const hh = parseInt(timePart.slice(0, 2));
-        if (!isNaN(hh)) h = hh;
-      }
-      const k = `${dayOfWeek}-${h}`;
-      const ex = map.get(k) || {label: s.label, count: 0};
-      map.set(k, {label: ex.label, count: ex.count + 1});
-    }
-  }
-
-  for (const [k, v] of map) {
-    const [day, hour] = k.split("-").map(Number);
-    cells.push({day, hour, label: v.label, count: v.count});
-  }
-  return cells;
-}
-
 function showLayToRest(
   s: SeriesWithSource,
   series: SeriesWithSource[],
@@ -262,15 +214,14 @@ function showLayToRest(
   const name = document.getElementById("dialog-series-name");
   const drafts = document.getElementById("dialog-drafts");
   const keep = document.getElementById("dialog-keep");
-  const close = document.getElementById("dialog-close");
 
   if (name) name.textContent = s.label;
 
   const h = s.annualToll.toFixed(1);
   const msgs = [
-    {title: "End the series", text: `Hi, cancel ${s.label}. It takes ${h} hrs/yr.`},
-    {title: "Biweekly", text: `Move ${s.label} to biweekly? Save ${h} hrs/yr.`},
-    {title: "Make optional", text: `${s.label} optional? Currently ${h} hrs/yr.`},
+    { title: "End the series", text: `Hi, cancel ${s.label}. It takes ${h} hrs/yr.` },
+    { title: "Biweekly", text: `Move ${s.label} to biweekly? Save ${h} hrs/yr.` },
+    { title: "Make optional", text: `${s.label} optional? Currently ${h} hrs/yr.` },
   ];
 
   if (drafts) {
@@ -312,9 +263,26 @@ function showLayToRest(
       renderApp(series, today);
     };
   }
-  if (close) close.onclick = () => dialog?.classList.remove("active");
+
+  document.getElementById("dialog-close")!.onclick = () =>
+    dialog?.classList.remove("active");
 
   dialog?.classList.add("active");
+}
+
+function showDropzone() {
+  const app = document.getElementById("app");
+  if (!app) return;
+  app.innerHTML = `
+    <rv-dropzone id="dz">Drop an .ics calendar export or click to upload</rv-dropzone>
+    <button id="sample-btn">Try the sample</button>
+  `;
+  document.querySelector<any>("#dz")?.addEventListener("rv-file", (e: any) =>
+    handleFile(e.detail.name, e.detail.text)
+  );
+  document.getElementById("sample-btn")?.addEventListener("click", () =>
+    handleFile("sample.ics", SAMPLE_ICS)
+  );
 }
 
 showDropzone();

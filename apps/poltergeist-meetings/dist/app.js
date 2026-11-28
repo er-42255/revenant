@@ -1,4 +1,4 @@
-var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e,"read from private field"),n?n.call(t):e.get(t)),w=(t,e,n)=>{if(e.has(t))throw TypeError("Cannot add the same private member more than once");e instanceof WeakSet?e.add(t):e.set(t,n)},F=(t,e,n,r)=>(Q(t,e,"write to private field"),r?r.call(t,n):e.set(t,n),n);var x=(t,e,n)=>(Q(t,e,"access private method"),n);var xt=[31,28,31,30,31,30,31,31,30,31,30,31];function C(t){return t%4===0&&t%100!==0||t%400===0}function H(t,e){return e===1&&C(t)?29:xt[e]}function B(t){let[e,n,r]=t.split("-").map(Number),a=0;if(e>=1970)for(let s=1970;s<e;s++)a+=C(s)?366:365;else for(let s=e;s<1970;s++)a-=C(s)?366:365;for(let s=0;s<n-1;s++)a+=H(e,s);return a+=r,a}function pt(t){let e=1970,n=t;if(n>=0)for(;n>0;){let s=C(e)?366:365;if(n>=s)n-=s,e++;else break}else for(;n<0;){e--;let s=C(e)?366:365;n+=s}let r=0;for(;r<12&&n>H(e,r);)n-=H(e,r),r++;let a=n;return`${e}-${String(r+1).padStart(2,"0")}-${String(a).padStart(2,"0")}`}function k(t,e){return pt(B(t)+e)}function V(t,e){let[n,r,a]=t.split("-").map(Number),s=r+e,i=n;for(;s>12;)s-=12,i++;for(;s<1;)s+=12,i--;let o=H(i,s-1),u=Math.min(a,o);return`${i}-${String(s).padStart(2,"0")}-${String(u).padStart(2,"0")}`}function $(t,e){return B(e)-B(t)}function W(t,e){let n={};for(let r of t)e?.has(r.key)||(n[r.key]||(n[r.key]=[]),n[r.key].push(r));return n}var wt=[{name:"weekly",periodDays:7,tolerance:1},{name:"biweekly",periodDays:14,tolerance:1},{name:"fourweekly",periodDays:28,tolerance:2},{name:"monthly",periodDays:30,tolerance:3,monthStep:1},{name:"quarterly",periodDays:91,tolerance:4,monthStep:3},{name:"yearly",periodDays:365,tolerance:5,monthStep:12}];function Et(t,e){if(t.length<2)return 0;if(e.monthStep){let n=1;for(let r=1;r<t.length;r++){let a=V(t[0],e.monthStep*r);Math.abs($(a,t[r]))<=e.tolerance&&n++}return n/t.length}else{let n=[];for(let a=1;a<t.length;a++)n.push($(t[a-1],t[a]));let r=0;for(let a of n)Math.abs(a-e.periodDays)<=e.tolerance&&r++;return r/n.length}}function kt(t,e){if(t.length===0)return"";let n=t[t.length-1];return e.monthStep?V(t[0],e.monthStep*t.length):k(n,e.periodDays)}function Dt(t){if(t.length===0)return 0;if(t.every(a=>a===t[0]))return 1;let e=t.reduce((a,s)=>a+s,0)/t.length,n=t.reduce((a,s)=>a+(s-e)**2,0)/t.length,r=Math.sqrt(n);return r===0?1:e===0?0:Math.max(0,1-r/e)}function St(t){return[...t].sort()}function ft(t){if(t.length<2)return null;let e=St(t.map(l=>l.date)),n=t.sort((l,c)=>l.date.localeCompare(c.date)).map(l=>l.amount),r=null;for(let l of wt){let c=Et(e,l);c>=.75&&(!r||c>r.regularity)&&(r={cfg:l,regularity:c})}if(!r)return null;let a=r.cfg,s=Math.min(...n),i=Math.max(...n),o=(s+i)/2,u=a.name==="weekly"?52:a.name==="biweekly"?26:a.name==="fourweekly"?13:a.name==="monthly"?12:a.name==="quarterly"?4:1;return{key:t[0].key,label:t[0].label,cadence:a.name,dates:e,amounts:n,regularity:r.regularity,nextDate:kt(e,a),typicalAmount:o,firstAmount:n[0],lastAmount:n[n.length-1],periodsPerYear:u,annualToll:o*u,stability:Dt(n),explain:`rose ${e.length} times, every ${a.name} (\xB1${a.tolerance} days), ${Math.round(r.regularity*100)}% regular`}}function z(t,e){let n=[],r=[],a=[];for(let[s,i]of Object.entries(t)){if(i.length<2){a.push(s);continue}let o=ft(i);o?n.push(o):r.push(s)}return{series:n,skipped:r,singles:a}}function gt(t){let e=t.split(/\r?\n/),n=[],r="";for(let a of e)a.match(/^[ \t]/)&&r?r+=a.slice(1):(r&&n.push(r),r=a);return r&&n.push(r),n}function Z(t){let e=gt(t),n=[],r=null,a=!1;for(let s of e){let[i,...o]=s.split(":"),u=o.join(":"),l=i.split(";")[0];if(l==="BEGIN"&&u==="VEVENT")a=!0,r={};else if(l==="END"&&u==="VEVENT")r&&r.status!=="CANCELLED"&&n.push(r),r=null,a=!1;else if(a&&r)if(l==="SUMMARY")r.summary=u;else if(l==="DTSTART"){let c=/^\d{8}$/.test(u);r.dtstart=P(u),r.allDay=c}else if(l==="DTEND")r.dtend=P(u);else if(l==="DURATION"){let c=u.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);if(c){let d=parseInt(c[1]||"0")*60,m=parseInt(c[2]||"0"),p=parseInt(c[3]||"0")/60;r.duration=d+m+p}}else if(l==="RRULE")r.rrule=u;else if(l==="EXDATE"){r.exdate||(r.exdate=[]);let c=u.split(",").map(P);r.exdate.push(...c)}else l==="STATUS"&&(r.status=u.toUpperCase())}return n}function P(t){if(t.length===8)return`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;if(t.includes("T")){let[e,n]=t.split("T"),r=n.replace("Z","").slice(0,6);return`${e.slice(0,4)}-${e.slice(4,6)}-${e.slice(6,8)} ${r.slice(0,2)}:${r.slice(2,4)}`}return t}function X(t,e,n){if(!t.rrule)return t.dtstart>=e&&t.dtstart<=n?[t.dtstart]:[];let r=[],a=Tt(t.rrule);if(!a)return[t.dtstart].filter(f=>f>=e&&f<=n);let s=t.dtstart,i=a.freq||"DAILY",o=a.count,u=a.until,l=a.interval||1,c=a.byday||[],d=a.bymonthday||[],m=s,p=0;for(;p<(o||1e3)&&!(m>(u||n)||m>n);){let f=c.length===0||$t(m,c),b=d.length===0||d.includes(parseInt(m.slice(8,10)));f&&b&&m>=e&&(r.push(m),p++),f&&b&&p++,m=Ct(m,i,l)}return r.filter(f=>!t.exdate?.includes(f)).sort()}function Tt(t){let e={};for(let n of t.split(";")){let[r,a]=n.split("=");r&&a&&(e[r.toUpperCase()]=a)}return{freq:e.FREQ,interval:e.INTERVAL?parseInt(e.INTERVAL):void 0,count:e.COUNT?parseInt(e.COUNT):void 0,until:e.UNTIL?P(e.UNTIL):void 0,byday:e.BYDAY?e.BYDAY.split(","):[],bymonthday:e.BYMONTHDAY?e.BYMONTHDAY.split(",").map(Number):[]}}function $t(t,e){let n=["MO","TU","WE","TH","FR","SA","SU"],a=(new Date(t+"T00:00:00").getDay()+6)%7;return e.some(s=>s.replace(/^[+-]?\d+/,"").toUpperCase()===n[a])}function Ct(t,e,n){let[r,a,s]=t.split("-").map(Number);if(e==="DAILY"){let i=new Date(r,a-1,s+n);return`${i.getFullYear()}-${String(i.getMonth()+1).padStart(2,"0")}-${String(i.getDate()).padStart(2,"0")}`}if(e==="WEEKLY"){let i=new Date(r,a-1,s+7*n);return`${i.getFullYear()}-${String(i.getMonth()+1).padStart(2,"0")}-${String(i.getDate()).padStart(2,"0")}`}if(e==="MONTHLY"){let i=a+n,o=r+Math.floor((i-1)/12),u=(i-1)%12+1,l=new Date(o,u,0).getDate(),c=Math.min(s,l);return`${o}-${String(u).padStart(2,"0")}-${String(c).padStart(2,"0")}`}return e==="YEARLY"?`${r+n}-${String(a).padStart(2,"0")}-${String(s).padStart(2,"0")}`:t}var ht=`
+var K=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(K(t,e,"read from private field"),n?n.call(t):e.get(t)),x=(t,e,n)=>{if(e.has(t))throw TypeError("Cannot add the same private member more than once");e instanceof WeakSet?e.add(t):e.set(t,n)},U=(t,e,n,r)=>(K(t,e,"write to private field"),r?r.call(t,n):e.set(t,n),n);var E=(t,e,n)=>(K(t,e,"access private method"),n);var ve=[31,28,31,30,31,30,31,31,30,31,30,31];function T(t){return t%4===0&&t%100!==0||t%400===0}function V(t,e){return e===1&&T(t)?29:ve[e]}function B(t){let[e,n,r]=t.split("-").map(Number),a=0;if(e>=1970)for(let o=1970;o<e;o++)a+=T(o)?366:365;else for(let o=e;o<1970;o++)a-=T(o)?366:365;for(let o=0;o<n-1;o++)a+=V(e,o);return a+=r,a}function me(t){let e=1970,n=t;if(n>=0)for(;n>0;){let o=T(e)?366:365;if(n>=o)n-=o,e++;else break}else for(;n<0;){e--;let o=T(e)?366:365;n+=o}let r=0;for(;r<12&&n>V(e,r);)n-=V(e,r),r++;let a=n;return`${e}-${String(r+1).padStart(2,"0")}-${String(a).padStart(2,"0")}`}function k(t,e){return me(B(t)+e)}function F(t,e){let[n,r,a]=t.split("-").map(Number),o=r+e,d=n;for(;o>12;)o-=12,d++;for(;o<1;)o+=12,d--;let l=V(d,o-1),p=Math.min(a,l);return`${d}-${String(o).padStart(2,"0")}-${String(p).padStart(2,"0")}`}function H(t,e){return B(e)-B(t)}function z(t,e){let n={};for(let r of t)e?.has(r.key)||(n[r.key]||(n[r.key]=[]),n[r.key].push(r));return n}var Ee=[{name:"weekly",periodDays:7,tolerance:1},{name:"biweekly",periodDays:14,tolerance:1},{name:"fourweekly",periodDays:28,tolerance:2},{name:"monthly",periodDays:30,tolerance:3,monthStep:1},{name:"quarterly",periodDays:91,tolerance:4,monthStep:3},{name:"yearly",periodDays:365,tolerance:5,monthStep:12}];function xe(t,e){if(t.length<2)return 0;if(e.monthStep){let n=1;for(let r=1;r<t.length;r++){let a=F(t[0],e.monthStep*r);Math.abs(H(a,t[r]))<=e.tolerance&&n++}return n/t.length}else{let n=[];for(let a=1;a<t.length;a++)n.push(H(t[a-1],t[a]));let r=0;for(let a of n)Math.abs(a-e.periodDays)<=e.tolerance&&r++;return r/n.length}}function we(t,e){if(t.length===0)return"";let n=t[t.length-1];return e.monthStep?F(t[0],e.monthStep*t.length):k(n,e.periodDays)}function De(t){if(t.length===0)return 0;if(t.every(a=>a===t[0]))return 1;let e=t.reduce((a,o)=>a+o,0)/t.length,n=t.reduce((a,o)=>a+(o-e)**2,0)/t.length,r=Math.sqrt(n);return r===0?1:e===0?0:Math.max(0,1-r/e)}function ke(t){return[...t].sort()}function pe(t){if(t.length<2)return null;let e=ke(t.map(i=>i.date)),n=t.sort((i,m)=>i.date.localeCompare(m.date)).map(i=>i.amount),r=null;for(let i of Ee){let m=xe(e,i);m>=.75&&(!r||m>r.regularity)&&(r={cfg:i,regularity:m})}if(!r)return null;let a=r.cfg,o=Math.min(...n),d=Math.max(...n),l=(o+d)/2,p=a.name==="weekly"?52:a.name==="biweekly"?26:a.name==="fourweekly"?13:a.name==="monthly"?12:a.name==="quarterly"?4:1;return{key:t[0].key,label:t[0].label,cadence:a.name,dates:e,amounts:n,regularity:r.regularity,nextDate:we(e,a),typicalAmount:l,firstAmount:n[0],lastAmount:n[n.length-1],periodsPerYear:p,annualToll:l*p,stability:De(n),explain:`rose ${e.length} times, every ${a.name} (\xB1${a.tolerance} days), ${Math.round(r.regularity*100)}% regular`}}function W(t,e){let n=[],r=[],a=[];for(let[o,d]of Object.entries(t)){if(d.length<2){a.push(o);continue}let l=pe(d);l?n.push(l):r.push(o)}return{series:n,skipped:r,singles:a}}function fe(t){let e=t.split(/\r?\n/),n=[],r="";for(let a of e)a.match(/^[ \t]/)&&r?r+=a.slice(1):(r&&n.push(r),r=a);return r&&n.push(r),n}function Q(t){let e=fe(t),n=[],r=null,a=!1;for(let o of e){let[d,...l]=o.split(":"),p=l.join(":"),i=d.split(";")[0];if(i==="BEGIN"&&p==="VEVENT")a=!0,r={};else if(i==="END"&&p==="VEVENT")r&&r.status!=="CANCELLED"&&n.push(r),r=null,a=!1;else if(a&&r)if(i==="SUMMARY")r.summary=p;else if(i==="DTSTART"){let m=/^\d{8}$/.test(p);r.dtstart=P(p),r.allDay=m}else if(i==="DTEND")r.dtend=P(p);else if(i==="DURATION"){let m=p.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);if(m){let c=parseInt(m[1]||"0")*60,f=parseInt(m[2]||"0"),s=parseInt(m[3]||"0")/60;r.duration=c+f+s}}else if(i==="RRULE")r.rrule=p;else if(i==="EXDATE"){r.exdate||(r.exdate=[]);let m=p.split(",").map(P);r.exdate.push(...m)}else i==="STATUS"&&(r.status=p.toUpperCase())}return n}function P(t){if(t.length===8)return`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;if(t.includes("T")){let[e,n]=t.split("T"),r=n.replace("Z","").slice(0,6);return`${e.slice(0,4)}-${e.slice(4,6)}-${e.slice(6,8)} ${r.slice(0,2)}:${r.slice(2,4)}`}return t}function Z(t,e,n){if(!t.rrule)return t.dtstart>=e&&t.dtstart<=n?[t.dtstart]:[];let r=[],a=Se(t.rrule);if(!a)return[t.dtstart].filter(u=>u>=e&&u<=n);let o=t.dtstart,d=a.freq||"DAILY",l=a.count,p=a.until,i=a.interval||1,m=a.byday||[],c=a.bymonthday||[],f=o,s=0;for(;s<(l||1e3)&&!(f>(p||n)||f>n);){let u=m.length===0||Te(f,m),g=c.length===0||c.includes(parseInt(f.slice(8,10)));u&&g&&f>=e&&(r.push(f),s++),u&&g&&s++,f=$e(f,d,i)}return r.filter(u=>!t.exdate?.includes(u)).sort()}function Se(t){let e={};for(let n of t.split(";")){let[r,a]=n.split("=");r&&a&&(e[r.toUpperCase()]=a)}return{freq:e.FREQ,interval:e.INTERVAL?parseInt(e.INTERVAL):void 0,count:e.COUNT?parseInt(e.COUNT):void 0,until:e.UNTIL?P(e.UNTIL):void 0,byday:e.BYDAY?e.BYDAY.split(","):[],bymonthday:e.BYMONTHDAY?e.BYMONTHDAY.split(",").map(Number):[]}}function Te(t,e){let n=["MO","TU","WE","TH","FR","SA","SU"],a=(new Date(t+"T00:00:00").getDay()+6)%7;return e.some(o=>o.replace(/^[+-]?\d+/,"").toUpperCase()===n[a])}function $e(t,e,n){let[r,a,o]=t.split("-").map(Number);if(e==="DAILY"){let d=new Date(r,a-1,o+n);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}if(e==="WEEKLY"){let d=new Date(r,a-1,o+7*n);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}if(e==="MONTHLY"){let d=a+n,l=r+Math.floor((d-1)/12),p=(d-1)%12+1,i=new Date(l,p,0).getDate(),m=Math.min(o,i);return`${l}-${String(p).padStart(2,"0")}-${String(m).padStart(2,"0")}`}return e==="YEARLY"?`${r+n}-${String(a).padStart(2,"0")}-${String(o).padStart(2,"0")}`:t}var ge=`
   :host {
     --rv-bg:      #0d1117;
     --rv-bg2:     #161b22;
@@ -21,7 +21,7 @@ var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e
       transition-duration: 0.01ms !important;
     }
   }
-`;function At(t){if(typeof CSSStyleSheet<"u"&&"replaceSync"in CSSStyleSheet.prototype){let e=new CSSStyleSheet;return e.replaceSync(ht+t),e}return null}function Rt(t){let e=document.createElement("style");return e.textContent=ht+t,e}function S(t,e){let n=At(e);n?t.adoptedStyleSheets=[n]:t.prepend(Rt(e))}var y,A,J,_=class extends HTMLElement{constructor(){super();w(this,A);w(this,y,void 0);this.attachShadow({mode:"open"})}connectedCallback(){let n=this.shadowRoot;S(n,`
+`;function Ce(t){if(typeof CSSStyleSheet<"u"&&"replaceSync"in CSSStyleSheet.prototype){let e=new CSSStyleSheet;return e.replaceSync(ge+t),e}return null}function Ae(t){let e=document.createElement("style");return e.textContent=ge+t,e}function S(t,e){let n=Ce(e);n?t.adoptedStyleSheets=[n]:t.prepend(Ae(e))}var y,$,_,X=class extends HTMLElement{constructor(){super();x(this,$);x(this,y,void 0);this.attachShadow({mode:"open"})}connectedCallback(){let n=this.shadowRoot;S(n,`
       :host {
         display: block;
         border: 2px dashed var(--rv-accent);
@@ -44,14 +44,14 @@ var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e
       <span class="icon" aria-hidden="true">\u26B0\uFE0F</span>
       <p><slot>Drop a file here, or press Enter to browse</slot></p>
       <p class="hint">CSV or ICS \u2014 nothing leaves your device</p>
-    `,F(this,y,document.createElement("input")),v(this,y).type="file",v(this,y).accept=".csv,.ics,text/csv,text/calendar",v(this,y).setAttribute("aria-hidden","true"),v(this,y).tabIndex=-1,Object.assign(v(this,y).style,{position:"absolute",opacity:"0",pointerEvents:"none"}),this.append(v(this,y)),this.setAttribute("role","button"),this.setAttribute("tabindex","0"),this.addEventListener("dragover",r=>{r.preventDefault(),this.toggleAttribute("drag",!0)}),this.addEventListener("dragleave",()=>this.toggleAttribute("drag",!1)),this.addEventListener("drop",r=>{r.preventDefault(),this.toggleAttribute("drag",!1),x(this,A,J).call(this,r.dataTransfer?.files)}),this.addEventListener("click",()=>v(this,y).click()),this.addEventListener("keydown",r=>{(r.key==="Enter"||r.key===" ")&&(r.preventDefault(),v(this,y).click())}),v(this,y).addEventListener("change",()=>x(this,A,J).call(this,v(this,y).files??void 0))}};y=new WeakMap,A=new WeakSet,J=function(n){if(n)for(let r of n){let a=new FileReader;a.onload=()=>{this.dispatchEvent(new CustomEvent("rv-file",{bubbles:!0,composed:!0,detail:{name:r.name,text:a.result}}))},a.readAsText(r)}};var tt=class extends HTMLElement{constructor(){super(),this.attachShadow({mode:"open"})}connectedCallback(){S(this.shadowRoot,`
+    `,U(this,y,document.createElement("input")),v(this,y).type="file",v(this,y).accept=".csv,.ics,text/csv,text/calendar",v(this,y).setAttribute("aria-hidden","true"),v(this,y).tabIndex=-1,Object.assign(v(this,y).style,{position:"absolute",opacity:"0",pointerEvents:"none"}),this.append(v(this,y)),this.setAttribute("role","button"),this.setAttribute("tabindex","0"),this.addEventListener("dragover",r=>{r.preventDefault(),this.toggleAttribute("drag",!0)}),this.addEventListener("dragleave",()=>this.toggleAttribute("drag",!1)),this.addEventListener("drop",r=>{r.preventDefault(),this.toggleAttribute("drag",!1),E(this,$,_).call(this,r.dataTransfer?.files)}),this.addEventListener("click",()=>v(this,y).click()),this.addEventListener("keydown",r=>{(r.key==="Enter"||r.key===" ")&&(r.preventDefault(),v(this,y).click())}),v(this,y).addEventListener("change",()=>E(this,$,_).call(this,v(this,y).files??void 0))}};y=new WeakMap,$=new WeakSet,_=function(n){if(n)for(let r of n){let a=new FileReader;a.onload=()=>{this.dispatchEvent(new CustomEvent("rv-file",{bubbles:!0,composed:!0,detail:{name:r.name,text:a.result}}))},a.readAsText(r)}};var J=class extends HTMLElement{constructor(){super(),this.attachShadow({mode:"open"})}connectedCallback(){S(this.shadowRoot,`
       :host { display: block; }
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
         gap: 1.25rem;
       }
-    `),this.shadowRoot.innerHTML+='<div class="grid" role="list"><slot></slot></div>'}},R,et,j=class extends HTMLElement{constructor(){super();w(this,R);this.attachShadow({mode:"open"})}set data(n){this.setAttribute("name",n.label),this.setAttribute("cadence",n.cadence),this.setAttribute("toll",String(n.amount))}connectedCallback(){x(this,R,et).call(this)}attributeChangedCallback(){this.isConnected&&x(this,R,et).call(this)}};R=new WeakSet,et=function(){let n=this.shadowRoot,r=this.getAttribute("name")??"Unknown",a=this.getAttribute("cadence")??"?",s=this.getAttribute("next")??"",i=parseFloat(this.getAttribute("toll")??"0"),o=this.getAttribute("toll-unit")??"$",u=parseFloat(this.getAttribute("stability")??"1"),l=this.getAttribute("explain")??"",c=this.id||r,d=u>=.8,m=d?"stable":"irregular",p=d?"var(--rv-accent)":"var(--rv-amber)",f=o==="$"?`$${i.toFixed(2)}/yr`:`${i} ${o}`,b=s?new Intl.DateTimeFormat(void 0,{year:"numeric",month:"short",day:"numeric"}).format(new Date(s+"T00:00:00")):"unknown";S(n,`
+    `),this.shadowRoot.innerHTML+='<div class="grid" role="list"><slot></slot></div>'}},C,ee,G=class extends HTMLElement{constructor(){super();x(this,C);this.attachShadow({mode:"open"})}set data(n){this.setAttribute("name",n.label),this.setAttribute("cadence",n.cadence),this.setAttribute("toll",String(n.amount))}connectedCallback(){E(this,C,ee).call(this)}attributeChangedCallback(){this.isConnected&&E(this,C,ee).call(this)}};C=new WeakSet,ee=function(){let n=this.shadowRoot,r=this.getAttribute("name")??"Unknown",a=this.getAttribute("cadence")??"?",o=this.getAttribute("next")??"",d=parseFloat(this.getAttribute("toll")??"0"),l=this.getAttribute("toll-unit")??"$",p=parseFloat(this.getAttribute("stability")??"1"),i=this.getAttribute("explain")??"",m=this.id||r,c=p>=.8,f=c?"stable":"irregular",s=c?"var(--rv-accent)":"var(--rv-amber)",u=l==="$"?`$${d.toFixed(2)}/yr`:`${d} ${l}`,g=o?new Intl.DateTimeFormat(void 0,{year:"numeric",month:"short",day:"numeric"}).format(new Date(o+"T00:00:00")):"unknown";S(n,`
       :host {
         display: block;
         background: var(--rv-bg2);
@@ -115,9 +115,9 @@ var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e
         border-radius: 999px;
         font-size: 0.75rem;
         font-weight: 600;
-        background: color-mix(in srgb, ${p} 20%, transparent);
-        color: ${p};
-        border: 1px solid ${p};
+        background: color-mix(in srgb, ${s} 20%, transparent);
+        color: ${s};
+        border: 1px solid ${s};
       }
       .explain {
         font-size: 0.75rem;
@@ -156,34 +156,34 @@ var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e
       }
       .btn-keep:hover { background: rgba(74,124,89,0.15); }
     `),n.innerHTML=`
-      <article role="listitem" aria-label="${g(r)} \u2014 ${a}">
+      <article role="listitem" aria-label="${b(r)} \u2014 ${a}">
         <div class="stone">
-          <h3 class="name">${g(r)}</h3>
-          <p class="cadence">${g(a)}</p>
+          <h3 class="name">${b(r)}</h3>
+          <p class="cadence">${b(a)}</p>
         </div>
         <div class="body">
           <dl>
             <div class="row">
               <dt>Next rising</dt>
-              <dd>${g(b)}</dd>
+              <dd>${b(g)}</dd>
             </div>
             <div class="row">
               <dt>Annual toll</dt>
-              <dd class="toll-value">${g(f)}</dd>
+              <dd class="toll-value">${b(u)}</dd>
             </div>
             <div class="row">
               <dt>Stability</dt>
-              <dd><span class="stability-badge">${g(m)}</span></dd>
+              <dd><span class="stability-badge">${b(f)}</span></dd>
             </div>
           </dl>
-          ${l?`<p class="explain">${g(l)}</p>`:""}
+          ${i?`<p class="explain">${b(i)}</p>`:""}
         </div>
         <div class="actions">
-          <button class="btn-lay" data-key="${g(c)}">Lay to rest</button>
-          <button class="btn-keep" data-key="${g(c)}">Still alive \u2014 keep</button>
+          <button class="btn-lay" data-key="${b(m)}">Lay to rest</button>
+          <button class="btn-keep" data-key="${b(m)}">Still alive \u2014 keep</button>
         </div>
       </article>
-    `,n.querySelector(".btn-lay")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-lay-to-rest",{bubbles:!0,composed:!0,detail:{key:c}}))}),n.querySelector(".btn-keep")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-keep",{bubbles:!0,composed:!0,detail:{key:c}}))})},j.observedAttributes=["name","cadence","next","toll","toll-unit","stability","explain"];var M,nt,G=class extends HTMLElement{constructor(){super();w(this,M);this.attachShadow({mode:"open"})}connectedCallback(){x(this,M,nt).call(this)}attributeChangedCallback(){this.isConnected&&x(this,M,nt).call(this)}};M=new WeakSet,nt=function(){let n=this.shadowRoot,r=this.getAttribute("label")??"",a=this.getAttribute("date")??"",s="";if(a){let i=new Date(a+"T00:00:00").getTime()-Date.now(),o=Math.ceil(i/864e5);s=o>0?`in ${o} day${o===1?"":"s"}`:o===0?"today":"past due"}S(n,`
+    `,n.querySelector(".btn-lay")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-lay-to-rest",{bubbles:!0,composed:!0,detail:{key:m}}))}),n.querySelector(".btn-keep")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-keep",{bubbles:!0,composed:!0,detail:{key:m}}))})},G.observedAttributes=["name","cadence","next","toll","toll-unit","stability","explain"];var A,te,j=class extends HTMLElement{constructor(){super();x(this,A);this.attachShadow({mode:"open"})}connectedCallback(){E(this,A,te).call(this)}attributeChangedCallback(){this.isConnected&&E(this,A,te).call(this)}};A=new WeakSet,te=function(){let n=this.shadowRoot,r=this.getAttribute("label")??"",a=this.getAttribute("date")??"",o="";if(a){let d=new Date(a+"T00:00:00").getTime()-Date.now(),l=Math.ceil(d/864e5);o=l>0?`in ${l} day${l===1?"":"s"}`:l===0?"today":"past due"}S(n,`
       :host {
         display: inline-flex;
         align-items: center;
@@ -198,9 +198,9 @@ var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e
       .count { color: var(--rv-amber); font-weight: 700; }
       .slot-wrap { display: contents; }
     `),n.innerHTML=`
-      <span class="label">${g(r)}<slot></slot></span>
-      ${s?`<span class="count" aria-label="next occurrence">${g(s)}</span>`:""}
-    `},G.observedAttributes=["date","label"];var I,L,at,rt=class extends HTMLElement{constructor(){super();w(this,L);w(this,I,[]);this.attachShadow({mode:"open"})}set weekData(n){F(this,I,n),this.isConnected&&x(this,L,at).call(this)}connectedCallback(){x(this,L,at).call(this)}};I=new WeakMap,L=new WeakSet,at=function(){let n=this.shadowRoot,r=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],a=new Map;for(let l of v(this,I))a.set(`${l.day}-${l.hour}`,{label:l.label,count:l.count});S(n,`
+      <span class="label">${b(r)}<slot></slot></span>
+      ${o?`<span class="count" aria-label="next occurrence">${b(o)}</span>`:""}
+    `},j.observedAttributes=["date","label"];var R,M,re,ne=class extends HTMLElement{constructor(){super();x(this,M);x(this,R,[]);this.attachShadow({mode:"open"})}set weekData(n){U(this,R,n),this.isConnected&&E(this,M,re).call(this)}connectedCallback(){E(this,M,re).call(this)}};R=new WeakMap,M=new WeakSet,re=function(){let n=this.shadowRoot,r=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],a=new Map;for(let i of v(this,R))a.set(`${i.day}-${i.hour}`,{label:i.label,count:i.count});S(n,`
       :host { display: block; overflow-x: auto; }
       table {
         border-collapse: collapse;
@@ -258,18 +258,18 @@ var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e
         border: 1px solid var(--rv-border);
         font-size: 0.8rem;
       }
-    `);let s='<tr><th scope="col" class="hour-label"></th>';for(let l of r)s+=`<th scope="col">${l}</th>`;s+="</tr>";let i="";for(let l=0;l<24;l++){let c=`${String(l).padStart(2,"0")}:00`;i+=`<tr><th scope="row" class="hour-label">${c}</th>`;for(let d=0;d<7;d++){let m=a.get(`${d}-${l}`),p=m?Math.min(m.count,4):0,f=p>=2?'data-rattle="1"':"",b=m?`title="${g(m.label)}"`:"";i+=`<td class="cell" data-count="${p}" ${f} ${b} ${m?'tabindex="0"':'tabindex="-1"'} role="gridcell" aria-label="${g(m?.label??"")}"></td>`}i+="</tr>"}let o=[...a.entries()].sort(([l],[c])=>l.localeCompare(c)),u="";o.length>0&&(u=`
+    `);let o='<tr><th scope="col" class="hour-label"></th>';for(let i of r)o+=`<th scope="col">${i}</th>`;o+="</tr>";let d="";for(let i=0;i<24;i++){let m=`${String(i).padStart(2,"0")}:00`;d+=`<tr><th scope="row" class="hour-label">${m}</th>`;for(let c=0;c<7;c++){let f=a.get(`${c}-${i}`),s=f?Math.min(f.count,4):0,u=s>=2?'data-rattle="1"':"",g=f?`title="${b(f.label)}"`:"";d+=`<td class="cell" data-count="${s}" ${u} ${g} ${f?'tabindex="0"':'tabindex="-1"'} role="gridcell" aria-label="${b(f?.label??"")}"></td>`}d+="</tr>"}let l=[...a.entries()].sort(([i],[m])=>i.localeCompare(m)),p="";l.length>0&&(p=`
         <table class="text-table" aria-label="Meeting schedule text table">
           <caption>Schedule</caption>
           <thead><tr><th>Day</th><th>Hour</th><th>Meeting</th><th>Count</th></tr></thead>
-          <tbody>${o.map(([c,d])=>{let[m,p]=c.split("-").map(Number);return`<tr><td>${r[m]}</td><td>${String(p).padStart(2,"0")}:00</td><td>${g(d.label)}</td><td>${d.count}</td></tr>`}).join("")}</tbody>
+          <tbody>${l.map(([m,c])=>{let[f,s]=m.split("-").map(Number);return`<tr><td>${r[f]}</td><td>${String(s).padStart(2,"0")}:00</td><td>${b(c.label)}</td><td>${c.count}</td></tr>`}).join("")}</tbody>
         </table>`),n.innerHTML=`
       <table role="grid" aria-label="Weekly meeting heatmap">
-        <thead>${s}</thead>
-        <tbody>${i}</tbody>
+        <thead>${o}</thead>
+        <tbody>${d}</tbody>
       </table>
-      ${u}
-    `};var N,O,ot,st=class extends HTMLElement{constructor(){super();w(this,O);w(this,N,[]);this.attachShadow({mode:"open"})}set chartData(n){F(this,N,n),this.isConnected&&x(this,O,ot).call(this)}connectedCallback(){x(this,O,ot).call(this)}};N=new WeakMap,O=new WeakSet,ot=function(){let n=this.shadowRoot,r=v(this,N).slice(0,8),a=Math.max(...r.map(o=>o.value),1);S(n,`
+      ${p}
+    `};var N,I,oe,ae=class extends HTMLElement{constructor(){super();x(this,I);x(this,N,[]);this.attachShadow({mode:"open"})}set chartData(n){U(this,N,n),this.isConnected&&E(this,I,oe).call(this)}connectedCallback(){E(this,I,oe).call(this)}};N=new WeakMap,I=new WeakSet,oe=function(){let n=this.shadowRoot,r=v(this,N).slice(0,8),a=Math.max(...r.map(l=>l.value),1);S(n,`
       :host { display: block; }
       .chart {
         display: flex;
@@ -313,19 +313,19 @@ var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e
         border: 1px solid var(--rv-border);
         font-size: 0.8rem;
       }
-    `);let s=r.map(o=>{let u=o.value/a*100;return`
+    `);let o=r.map(l=>{let p=l.value/a*100;return`
         <div class="bar-wrap">
-          <div class="bar" role="img" aria-label="${g(o.label)}: ${o.value}"
-               style="height:${u}%"></div>
-          <span class="week-label">${g(o.week)}</span>
-        </div>`}).join(""),i=r.map(o=>`<tr><td>${g(o.week)}</td><td>${g(o.label)}</td><td>${o.value}</td></tr>`).join("");n.innerHTML=`
-      <div class="chart" role="img" aria-label="8-week load chart">${s}</div>
+          <div class="bar" role="img" aria-label="${b(l.label)}: ${l.value}"
+               style="height:${p}%"></div>
+          <span class="week-label">${b(l.week)}</span>
+        </div>`}).join(""),d=r.map(l=>`<tr><td>${b(l.week)}</td><td>${b(l.label)}</td><td>${l.value}</td></tr>`).join("");n.innerHTML=`
+      <div class="chart" role="img" aria-label="8-week load chart">${o}</div>
       <table class="text-table" aria-label="Load chart data">
         <caption>Weekly load</caption>
         <thead><tr><th>Week</th><th>Label</th><th>Value</th></tr></thead>
-        <tbody>${i}</tbody>
+        <tbody>${d}</tbody>
       </table>
-    `};var U,it,q=class extends HTMLElement{constructor(){super();w(this,U);this.attachShadow({mode:"open"})}connectedCallback(){x(this,U,it).call(this)}attributeChangedCallback(){this.isConnected&&x(this,U,it).call(this)}};U=new WeakSet,it=function(){let n=this.shadowRoot,r=this.getAttribute("name")??"this subscription",a=this.getAttribute("next-date")??"",s=this.getAttribute("typical-amount")??"",i=this.getAttribute("series-key")??r,o=a?new Intl.DateTimeFormat(void 0,{year:"numeric",month:"long",day:"numeric"}).format(new Date(a+"T00:00:00")):"unknown";S(n,`
+    `};var L,se,q=class extends HTMLElement{constructor(){super();x(this,L);this.attachShadow({mode:"open"})}connectedCallback(){E(this,L,se).call(this)}attributeChangedCallback(){this.isConnected&&E(this,L,se).call(this)}};L=new WeakSet,se=function(){let n=this.shadowRoot,r=this.getAttribute("name")??"this subscription",a=this.getAttribute("next-date")??"",o=this.getAttribute("typical-amount")??"",d=this.getAttribute("series-key")??r,l=a?new Intl.DateTimeFormat(void 0,{year:"numeric",month:"long",day:"numeric"}).format(new Date(a+"T00:00:00")):"unknown";S(n,`
       :host {
         display: block;
         background: var(--rv-bg2);
@@ -366,14 +366,14 @@ var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e
       .btn-ics      { background: var(--rv-accent);  color: #fff; }
       .btn-keep     { background: transparent; border: 1px solid var(--rv-accent); color: var(--rv-accent); }
     `),n.innerHTML=`
-      <h3>Lay to rest: ${g(r)}</h3>
-      <p class="sub">Next charge: ${g(o)}${s?` \xB7 $${g(s)}`:""}</p>
+      <h3>Lay to rest: ${b(r)}</h3>
+      <p class="sub">Next charge: ${b(l)}${o?` \xB7 $${b(o)}`:""}</p>
       <fieldset>
         <legend>Cancellation checklist</legend>
         <ol>
           <li><label><input type="checkbox">Find your account in the app or website</label></li>
           <li><label><input type="checkbox">Navigate to subscriptions or billing</label></li>
-          <li><label><input type="checkbox">Select <em>${g(r)}</em> and request cancellation</label></li>
+          <li><label><input type="checkbox">Select <em>${b(r)}</em> and request cancellation</label></li>
           <li><label><input type="checkbox">Save the confirmation email or screenshot</label></li>
           <li><label><input type="checkbox">Check next statement to confirm no charge</label></li>
         </ol>
@@ -383,34 +383,39 @@ var Q=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var v=(t,e,n)=>(Q(t,e
         <button class="btn-confirm" id="confirm-btn">Mark laid to rest</button>
         <button class="btn-keep" id="keep-btn">Still alive \u2014 keep it</button>
       </div>
-    `,n.getElementById("confirm-btn")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-confirmed-lay",{bubbles:!0,composed:!0,detail:{key:i}}))}),n.getElementById("keep-btn")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-keep",{bubbles:!0,composed:!0,detail:{key:i}}))}),n.getElementById("ics-btn")?.addEventListener("click",()=>{let u=Mt(r,a||new Date().toISOString().slice(0,10));this.dispatchEvent(new CustomEvent("rv-ics-download",{bubbles:!0,composed:!0,detail:{key:i,icsText:u}}));let l=new Blob([u],{type:"text/calendar"}),c=URL.createObjectURL(l),d=document.createElement("a");d.href=c,d.download=`${i.replace(/\s+/g,"-")}-reminder.ics`,d.click(),URL.revokeObjectURL(c)})},q.observedAttributes=["name","next-date","typical-amount","series-key"];function g(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}function Mt(t,e){let n=new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z",r=e.replace(/-/g,"");return["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//REVENANT//EN","BEGIN:VEVENT",`UID:revenant-${n}@revenant`,`DTSTAMP:${n}`,`DTSTART;VALUE=DATE:${r}`,`SUMMARY:Check: ${t} cancelled?`,"BEGIN:VALARM","TRIGGER:-P1D","ACTION:DISPLAY",`DESCRIPTION:Verify ${t} cancellation`,"END:VALARM","END:VEVENT","END:VCALENDAR"].join(`\r
-`)}function lt(){customElements.get("rv-dropzone")||customElements.define("rv-dropzone",_),customElements.get("rv-crypt")||customElements.define("rv-crypt",tt),customElements.get("rv-grave")||customElements.define("rv-grave",j),customElements.get("rv-rising")||customElements.define("rv-rising",G),customElements.get("rv-haunted-week")||customElements.define("rv-haunted-week",rt),customElements.get("rv-load-chart")||customElements.define("rv-load-chart",st),customElements.get("rv-lay-to-rest")||customElements.define("rv-lay-to-rest",q)}function Y(t){if(!t)return"";let e=t.trim();return e=e.replace(/\s*\[[^\]]*\]\s*/g," "),e=e.replace(/^\s*(fwd|fw|re|updated|new|urgent|follow\s*up|action item|action|closed):\s*/i,""),e=e.replace(/\s*(#\d+|[A-Z]+-\d+|TICKET[-:]?\d+)\s*/g," "),e=e.toLowerCase(),e=e.replace(/\s+/g," "),e.trim()}function It(t,e){if(t.dates.length<2)return null;let n=t.dates[0];if($(n,e)>180){let a=t.annualToll.toFixed(1);return{type:"orphaned",message:`Haunting since ${n}, no end in sight. Takes ${a} hours a year`,severity:"warning"}}return null}function Lt(t){return t.annualToll>=26?{type:"heavy",message:`Takes ${t.annualToll.toFixed(1)} hours a year`,severity:"info"}:null}function Nt(t,e,n){let r=[],a=new Date(new Date(n).getTime()+48384e5).toISOString().slice(0,10),s=t.dates.filter(i=>i>=n&&i<=a);if(s.length===0)return r;for(let i of e){if(i.key===t.key)continue;let o=i.dates.filter(p=>p>=n&&p<=a);if(o.length===0)continue;let u=new Set(s),l=new Set(o),c=0;for(let p of u)l.has(p)&&c++;let d=Math.min(s.length,o.length);(d>0?c/d:0)>=.5&&r.push({type:"overlap",message:`Collides with ${i.label}`,severity:"info"})}return r}function ct(t,e,n){let r=[],a=It(t,n);a&&r.push(a);let s=Lt(t);s&&r.push(s);let i=Nt(t,e,n);return r.push(...i),r}function h(t){let e=t.getUTCFullYear(),n=String(t.getUTCMonth()+1).padStart(2,"0"),r=String(t.getUTCDate()).padStart(2,"0"),a=String(t.getUTCHours()).padStart(2,"0"),s=String(t.getUTCMinutes()).padStart(2,"0"),i=String(t.getUTCSeconds()).padStart(2,"0");return`${e}${n}${r}T${a}${s}${i}Z`}function E(t,e){let n=new Date(t);return n.setUTCDate(n.getUTCDate()+e),n}function D(t,e){let n=new Date(t);return n.setUTCMonth(n.getUTCMonth()+e),n}function K(t){let e=new Date(t),n=e.getUTCDay(),r=n===0?1:(1-n+7)%7||7;return e.setUTCDate(e.getUTCDate()+r),e}function Ot(t){let e=new Date(t),n=e.getUTCDay(),r=n===2?0:(2-n+7)%7||7;return r===0||e.setUTCDate(e.getUTCDate()+r),e}function Ut(){let t=[],e=new Date;e.setUTCHours(0,0,0,0);let n=K(D(e,-11));t.push({summary:"Weekly Sync",start:h(n),end:h(E(n,1)),rrule:"FREQ=WEEKLY;BYDAY=MO"});let r=K(D(e,-7));t.push({summary:"Sprint Planning",start:h(r),end:h(E(r,1)),rrule:"FREQ=WEEKLY;BYDAY=MO;INTERVAL=2"});let a=D(e,-4),s=Ot(new Date(a.getUTCFullYear(),a.getUTCMonth(),1));t.push({summary:"Monthly All-Hands",start:h(s),end:h(E(s,1)),rrule:"FREQ=MONTHLY;BYDAY=1TU"});let i=D(e,-6);t.push({summary:"Quarterly Review",start:h(i),end:h(E(i,2)),rrule:"FREQ=MONTHLY;INTERVAL=3"});let o=K(D(e,-3));t.push({summary:"Daily Stand-up",start:h(new Date(o.getTime()+15*60*60*1e3)),end:h(new Date(o.getTime()+15.5*60*60*1e3)),rrule:"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"});let u=K(D(e,-8));for(let f=0;f<12;f++){let b=E(u,f*7);if(b<e)continue;let T=new Date(b.getTime()+30*60*1e3);if(t.push({summary:"1:1 Check-in with Manager",start:h(b),end:h(T)}),f>=3)break}let l=D(e,-2);t.push({summary:"Project Kickoff",start:h(l),end:h(E(l,1.5)),rrule:"FREQ=MONTHLY"});let c=new Date(D(e,-5)),m=(5-c.getUTCDay()+7)%7||7;c.setUTCDate(c.getUTCDate()+m),t.push({summary:"Team Retro",start:h(c),end:h(E(c,1.5)),rrule:"FREQ=WEEKLY;BYDAY=FR;INTERVAL=2"}),t.push({summary:"Old Event",start:h(E(e,-60)),end:h(E(e,-59)),status:"CANCELLED"});let p=`BEGIN:VCALENDAR
+    `,n.getElementById("confirm-btn")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-confirmed-lay",{bubbles:!0,composed:!0,detail:{key:d}}))}),n.getElementById("keep-btn")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-keep",{bubbles:!0,composed:!0,detail:{key:d}}))}),n.getElementById("ics-btn")?.addEventListener("click",()=>{let p=Re(r,a||new Date().toISOString().slice(0,10));this.dispatchEvent(new CustomEvent("rv-ics-download",{bubbles:!0,composed:!0,detail:{key:d,icsText:p}}));let i=new Blob([p],{type:"text/calendar"}),m=URL.createObjectURL(i),c=document.createElement("a");c.href=m,c.download=`${d.replace(/\s+/g,"-")}-reminder.ics`,c.click(),URL.revokeObjectURL(m)})},q.observedAttributes=["name","next-date","typical-amount","series-key"];function b(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}function Re(t,e){let n=new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z",r=e.replace(/-/g,"");return["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//REVENANT//EN","BEGIN:VEVENT",`UID:revenant-${n}@revenant`,`DTSTAMP:${n}`,`DTSTART;VALUE=DATE:${r}`,`SUMMARY:Check: ${t} cancelled?`,"BEGIN:VALARM","TRIGGER:-P1D","ACTION:DISPLAY",`DESCRIPTION:Verify ${t} cancellation`,"END:VALARM","END:VEVENT","END:VCALENDAR"].join(`\r
+`)}function ie(){customElements.get("rv-dropzone")||customElements.define("rv-dropzone",X),customElements.get("rv-crypt")||customElements.define("rv-crypt",J),customElements.get("rv-grave")||customElements.define("rv-grave",G),customElements.get("rv-rising")||customElements.define("rv-rising",j),customElements.get("rv-haunted-week")||customElements.define("rv-haunted-week",ne),customElements.get("rv-load-chart")||customElements.define("rv-load-chart",ae),customElements.get("rv-lay-to-rest")||customElements.define("rv-lay-to-rest",q)}function Y(t){if(!t)return"";let e=t.trim();e=e.replace(/\s*\[[^\]]*\]\s*/g," ");let n="fwd|fw|re|updated|new|urgent|follow\\s*up|action|closed";return e=e.replace(new RegExp(`^\\s*(${n}):\\s*`,"i"),""),e=e.replace(/\s*(#\d+|[A-Z]+-\d+|TICKET[-:]?\d+)\s*/g," "),e=e.toLowerCase(),e=e.replace(/\s+/g," "),e.trim()}function Me(){let t=s=>String(s).padStart(2,"0"),e=s=>{let u=s.getUTCFullYear(),g=t(s.getUTCMonth()+1),h=t(s.getUTCDate()),D=t(s.getUTCHours()),w=t(s.getUTCMinutes()),O=t(s.getUTCSeconds());return`${u}${g}${h}T${D}${w}${O}Z`},n=(s,u)=>(s.setUTCDate(s.getUTCDate()+u),s),r=(s,u)=>(s.setUTCMonth(s.getUTCMonth()+u),s),a=(s,u)=>{let g=s.getUTCDay(),h=(u-g+7)%7||7;return n(new Date(s),h)},o=new Date;o.setUTCHours(0,0,0,0);let d=[["Weekly Sync",e(a(r(new Date(o),-11),1)),"FREQ=WEEKLY;BYDAY=MO"],["Sprint Planning",e(a(r(new Date(o),-7),1)),"FREQ=WEEKLY;BYDAY=MO;INTERVAL=2"],["Monthly All-Hands",e(a(r(new Date(o),-4),2)),"FREQ=MONTHLY;BYDAY=1TU"],["Quarterly Review",e(r(new Date(o),-6)),"FREQ=MONTHLY;INTERVAL=3"],["Daily Stand-up",e(new Date(a(r(new Date(o),-3),1).getTime()+15*36e5)),"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"],["Project Kickoff",e(r(new Date(o),-2)),"FREQ=MONTHLY"]],l=`BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//Revenant//EN
 CALSCALE:GREGORIAN
-`;for(let f of t)p+=`BEGIN:VEVENT
-`,p+=`SUMMARY:${f.summary}
-`,p+=`DTSTART:${f.start}
-`,p+=`DTEND:${f.end}
-`,f.rrule&&(p+=`RRULE:${f.rrule}
-`),f.status&&(p+=`STATUS:${f.status}
-`),p+=`END:VEVENT
-`;return p+="END:VCALENDAR",p}var bt=Ut();lt();var dt=new Set;function Yt(){return new Date().toISOString().slice(0,10)}function Ft(t){if(!t)return"";let e=new Date(t+"T00:00:00Z");return new Intl.DateTimeFormat("en-US",{year:"numeric",month:"short",day:"numeric"}).format(e)}function ut(){let t=document.getElementById("app");t&&(t.innerHTML=`
-    <rv-dropzone id="dz">Drop an .ics calendar export or click to upload</rv-dropzone>
-    <button id="sample-btn">Try the sample</button>
-  `,document.querySelector("#dz")?.addEventListener("rv-file",e=>yt(e.detail.name,e.detail.text)),document.getElementById("sample-btn")?.addEventListener("click",Ht))}function Ht(){yt("sample.ics",bt)}function yt(t,e){let n=Z(e),r=Yt(),a=k(r,-365),s=k(r,56),i=[],o=[];for(let d of n){if(d.allDay||!d.summary)continue;let m=d.duration||60;if(d.dtstart&&d.dtend){let p=new Date(d.dtstart+"Z").getTime(),f=new Date(d.dtend+"Z").getTime();m=Math.max(1,Math.round((f-p)/6e4))}if(d.rrule){let p=d.dtstart?d.dtstart.slice(0,10):d.dtstart,f={...d,dtstart:p},b=X(f,a,s);for(let T of b)i.push({key:Y(d.summary),label:d.summary,date:T,amount:m,unit:"minutes",source:"from RRULE"})}else d.dtstart&&d.dtstart>=a&&d.dtstart<=s&&o.push({key:Y(d.summary),label:d.summary,date:d.dtstart,amount:m,unit:"minutes",source:"detected from repeats"})}let u=z(W(i),Y).series,l=z(W(o),Y).series,c=[...u.map(d=>({...d,source:"from RRULE",findings:ct(d,[...u,...l],r)})),...l.map(d=>({...d,source:"detected from repeats",findings:ct(d,[...u,...l],r)}))];c.sort((d,m)=>m.annualToll-d.annualToll),vt(c,r)}function vt(t,e){let n=document.getElementById("app");if(!n)return;if(!t.length){n.innerHTML=`<p>No recurring meetings found.</p>
-      <button id="back">Back</button>`,document.getElementById("back")?.addEventListener("click",ut);return}let r=t.filter(o=>!dt.has(o.key)).reduce((o,u)=>o+u.annualToll,0).toFixed(1),a=t.map(o=>{let u=dt.has(o.key);return`<rv-grave 
-        data-key="${o.key}"
-        name="${o.label.replace(/"/g,"&quot;")}" 
-        cadence="${o.cadence}"
-        next="${Ft(o.nextDate)}" 
-        toll="${o.annualToll.toFixed(0)}" 
-        toll-unit="hrs/yr"
-        stability="${o.stability.toFixed(2)}" 
-        explain="${o.explain.replace(/"/g,"&quot;")}"
-        source="${o.source==="from RRULE"?"RRULE":"detected"}"
-        class="${u?"kept":""}">
-      </rv-grave>`}).join("");n.innerHTML=`
+`;for(let[s,u,g]of d){let h=e(n(new Date(u.slice(0,8)),1));l+=`BEGIN:VEVENT
+SUMMARY:${s}
+DTSTART:${u}
+DTEND:${h}
+RRULE:${g}
+END:VEVENT
+`}let p=a(r(new Date(o),-8),1);for(let s=0;s<4;s++){let u=n(new Date(p),s*7);if(u>=o){let g=e(n(new Date(u),.02));l+=`BEGIN:VEVENT
+SUMMARY:1:1 Check-in with Manager
+DTSTART:${e(u)}
+DTEND:${g}
+END:VEVENT
+`}}let i=new Date(r(new Date(o),-5)),m=i.getUTCDay();i.setUTCDate(i.getUTCDate()+((5-m+7)%7||7));let c=e(n(new Date(i),1.5));l+=`BEGIN:VEVENT
+SUMMARY:Team Retro
+DTSTART:${e(i)}
+DTEND:${c}
+RRULE:FREQ=WEEKLY;BYDAY=FR;INTERVAL=2
+END:VEVENT
+`;let f=e(n(new Date(o),-59));return l+=`BEGIN:VEVENT
+SUMMARY:Old Event
+DTSTART:${e(n(new Date(o),-60))}
+DTEND:${f}
+STATUS:CANCELLED
+END:VEVENT
+`,l+"END:VCALENDAR"}var be=Me();ie();var le=new Set;function he(t,e){let n=Q(e),r=new Date().toISOString().slice(0,10),a=k(r,-365),o=k(r,56),d=[],l=[];for(let c of n){if(c.allDay||!c.summary)continue;let f=c.duration||60;if(c.dtstart&&c.dtend){let s=new Date(c.dtstart+"Z").getTime(),u=new Date(c.dtend+"Z").getTime();f=Math.max(1,Math.round((u-s)/6e4))}if(c.rrule){let s=c.dtstart?c.dtstart.slice(0,10):c.dtstart,u={...c,dtstart:s},g=Z(u,a,o);for(let h of g)d.push({key:Y(c.summary),label:c.summary,date:h,amount:f,unit:"minutes",source:"from RRULE"})}else c.dtstart&&c.dtstart>=a&&c.dtstart<=o&&l.push({key:Y(c.summary),label:c.summary,date:c.dtstart,amount:f,unit:"minutes",source:"detected from repeats"})}let p=W(z(d),Y).series,i=W(z(l),Y).series,m=[...p.map(c=>({...c,source:"from RRULE"})),...i.map(c=>({...c,source:"detected from repeats"}))];m.sort((c,f)=>f.annualToll-c.annualToll),ye(m,r)}function ye(t,e){let n=document.getElementById("app");if(!n)return;if(!t.length){n.innerHTML='<p>No recurring meetings found.</p><button id="back">Back</button>',document.getElementById("back")?.addEventListener("click",ce);return}let r=t.filter(s=>!le.has(s.key)).reduce((s,u)=>s+u.annualToll,0).toFixed(1),a=s=>new Intl.DateTimeFormat("en-US",{year:"numeric",month:"short",day:"numeric"}).format(new Date(s+"T00:00:00Z")),o=t.map(s=>{let u=le.has(s.key),g=w=>w.replace(/"/g,"&quot;"),h=s.source==="from RRULE"?"RRULE":"detected",D=u?"kept":"";return`<rv-grave data-key="${s.key}" name="${g(s.label)}"
+        cadence="${s.cadence}" next="${a(s.nextDate)}"
+        toll="${s.annualToll.toFixed(0)}" toll-unit="hrs/yr"
+        stability="${s.stability.toFixed(2)}" explain="${g(s.explain)}"
+        source="${h}" class="${D}"></rv-grave>`}).join(""),d=[];for(let s=0;s<8;s++){let u=k(e,s*7),g=k(u,6),h=0;for(let D of t)for(let w of D.dates)w>=u&&w<=g&&(h+=D.typicalAmount/60);d.push({week:u,value:Math.round(h*10)/10,label:`W${s+1}`})}let l=new Date(e+"T00:00:00Z"),p=l.getUTCDay(),i=p===0?-6:1-p,m=new Date(l);m.setUTCDate(l.getUTCDate()+i);let c=[],f=new Map;for(let s of t)for(let u of s.dates){let g=new Date(u+"T00:00:00Z");if(g<m)continue;let h=new Date(m);if(h.setUTCDate(m.getUTCDate()+7),g>=h)continue;let D=g.getUTCDay(),w=9;if(u.includes(" ")){let ue=parseInt(u.split(" ")[1].slice(0,2));isNaN(ue)||(w=ue)}let O=`${D}-${w}`,de=f.get(O)||{label:s.label,count:0};f.set(O,{label:de.label,count:de.count+1})}for(let[s,u]of f){let[g,h]=s.split("-").map(Number);c.push({day:g,hour:h,label:u.label,count:u.count})}n.innerHTML=`
     <div class="freed-hours">
       Potential saved: <strong>${r}</strong> hrs/year if laid to rest
     </div>
@@ -425,12 +430,15 @@ CALSCALE:GREGORIAN
       </div>
     </div>
     <div class="grave-row-label">Recurring meetings</div>
-    <rv-crypt>${a}</rv-crypt>
+    <rv-crypt>${o}</rv-crypt>
     <button id="back">Back</button>
-  `;let s=document.querySelector("#load-chart");s&&(s.chartData=Bt(t,e));let i=document.querySelector("#haunted-week");i&&(i.weekData=Vt(t,e)),document.getElementById("back")?.addEventListener("click",ut),document.querySelectorAll("rv-grave").forEach(o=>{o.addEventListener("click",()=>{let u=t.find(l=>l.key===o.getAttribute("data-key"));u&&Wt(u,t,e)})})}function Bt(t,e){let n=[];for(let r=0;r<8;r++){let a=k(e,r*7),s=k(a,6),i=0;for(let o of t)for(let u of o.dates)u>=a&&u<=s&&(i+=o.typicalAmount/60);n.push({week:a,value:Math.round(i*10)/10,label:`W${r+1}`})}return n}function Vt(t,e){let n=[],r=new Map,a=new Date(e+"T00:00:00Z"),s=a.getUTCDay(),i=s===0?-6:1-s,o=new Date(a);o.setUTCDate(a.getUTCDate()+i);for(let u of t)for(let l of u.dates){let c=new Date(l+"T00:00:00Z");if(c<o)continue;let d=new Date(o);if(d.setUTCDate(o.getUTCDate()+7),c>=d)continue;let m=c.getUTCDay(),p=9;if(l.includes(" ")){let T=l.split(" ")[1],mt=parseInt(T.slice(0,2));isNaN(mt)||(p=mt)}let f=`${m}-${p}`,b=r.get(f)||{label:u.label,count:0};r.set(f,{label:b.label,count:b.count+1})}for(let[u,l]of r){let[c,d]=u.split("-").map(Number);n.push({day:c,hour:d,label:l.label,count:l.count})}return n}function Wt(t,e,n){let r=document.getElementById("lay-to-rest-dialog"),a=document.getElementById("dialog-series-name"),s=document.getElementById("dialog-drafts"),i=document.getElementById("dialog-keep"),o=document.getElementById("dialog-close");a&&(a.textContent=t.label);let u=t.annualToll.toFixed(1),l=[{title:"End the series",text:`Hi, cancel ${t.label}. It takes ${u} hrs/yr.`},{title:"Biweekly",text:`Move ${t.label} to biweekly? Save ${u} hrs/yr.`},{title:"Make optional",text:`${t.label} optional? Currently ${u} hrs/yr.`}];s&&(s.innerHTML=l.map(c=>`
+  `,document.querySelector("#load-chart").chartData=d,document.querySelector("#haunted-week").weekData=c,document.getElementById("back")?.addEventListener("click",ce),document.querySelectorAll("rv-grave").forEach(s=>{s.addEventListener("click",()=>{let u=t.find(g=>g.key===s.getAttribute("data-key"));u&&Ne(u,t,e)})})}function Ne(t,e,n){let r=document.getElementById("lay-to-rest-dialog"),a=document.getElementById("dialog-series-name"),o=document.getElementById("dialog-drafts"),d=document.getElementById("dialog-keep");a&&(a.textContent=t.label);let l=t.annualToll.toFixed(1),p=[{title:"End the series",text:`Hi, cancel ${t.label}. It takes ${l} hrs/yr.`},{title:"Biweekly",text:`Move ${t.label} to biweekly? Save ${l} hrs/yr.`},{title:"Make optional",text:`${t.label} optional? Currently ${l} hrs/yr.`}];o&&(o.innerHTML=p.map(i=>`
       <div class="draft">
-        <div class="draft-title">${c.title}</div>
-        <div class="draft-text">${c.text}</div>
-        <button class="copy-btn" data-text="${c.text.replace(/"/g,"&quot;")}">Copy</button>
+        <div class="draft-title">${i.title}</div>
+        <div class="draft-text">${i.text}</div>
+        <button class="copy-btn" data-text="${i.text.replace(/"/g,"&quot;")}">Copy</button>
       </div>
-    `).join(""),document.querySelectorAll(".copy-btn").forEach(c=>{c.addEventListener("click",()=>{let d=c.getAttribute("data-text");navigator.clipboard.writeText(d).catch(()=>{let m=document.createElement("textarea");m.value=d,document.body.appendChild(m),m.select(),document.execCommand("copy"),document.body.removeChild(m)}),c.textContent="Copied!",setTimeout(()=>{c.textContent="Copy"},2e3)})})),i&&(i.onclick=()=>{dt.add(t.key),r?.classList.remove("active"),vt(e,n)}),o&&(o.onclick=()=>r?.classList.remove("active")),r?.classList.add("active")}ut();
+    `).join(""),document.querySelectorAll(".copy-btn").forEach(i=>{i.addEventListener("click",()=>{let m=i.getAttribute("data-text");navigator.clipboard.writeText(m).catch(()=>{let c=document.createElement("textarea");c.value=m,document.body.appendChild(c),c.select(),document.execCommand("copy"),document.body.removeChild(c)}),i.textContent="Copied!",setTimeout(()=>{i.textContent="Copy"},2e3)})})),d&&(d.onclick=()=>{le.add(t.key),r?.classList.remove("active"),ye(e,n)}),document.getElementById("dialog-close").onclick=()=>r?.classList.remove("active"),r?.classList.add("active")}function ce(){let t=document.getElementById("app");t&&(t.innerHTML=`
+    <rv-dropzone id="dz">Drop an .ics calendar export or click to upload</rv-dropzone>
+    <button id="sample-btn">Try the sample</button>
+  `,document.querySelector("#dz")?.addEventListener("rv-file",e=>he(e.detail.name,e.detail.text)),document.getElementById("sample-btn")?.addEventListener("click",()=>he("sample.ics",be)))}ce();
