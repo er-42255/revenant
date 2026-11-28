@@ -19,6 +19,16 @@ import {
 import { normalize } from "./normalize";
 import { rules, type Finding } from "./rules";
 
+// ── Formatting helpers ────────────────────────────────────────────────────────
+function formatDateEnUS(dateStr: string): string {
+  const d = new Date(dateStr + "T00:00:00");
+  return new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric" }).format(d);
+}
+
+function formatAmountEnUS(amount: number): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
+}
+
 // ── Sample generation (compact inline) ────────────────────────────────────────
 function generateSampleCsv(): string {
   const lines = ["# SYNTHETIC SAMPLE — FICTIONAL MERCHANTS", "Date,Description,Amount"];
@@ -103,12 +113,14 @@ interface State {
   usedCount:   number;
   creditCount: number;
   skipCount:   number;
+  isSample:    boolean;
 }
 
 const state: State = {
   rows: [], occurrences: [], series: [],
   kept: new Set(), laid: new Set(),
   usedCount: 0, creditCount: 0, skipCount: 0,
+  isSample: false,
 };
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
@@ -246,6 +258,10 @@ function mapData(
 function computeAndShowCrypt() {
   const groups = groupBy(state.occurrences);
   state.series = detectAll(groups, normalize).series;
+  // For sample, mark RENT PAYMENT as kept by default
+  if (state.isSample) {
+    state.kept.add("RENT PAYMENT");
+  }
   showCrypt();
 }
 
@@ -376,6 +392,7 @@ function showCrypt() {
     state.rows = []; state.occurrences = []; state.series = [];
     state.kept.clear(); state.laid.clear();
     state.usedCount = 0; state.creditCount = 0; state.skipCount = 0;
+    state.isSample = false;
     showDropzone();
   });
 }
@@ -394,7 +411,7 @@ function showLayToRest(series: Series) {
         series-key="${esc(series.key)}"
       ></rv-lay-to-rest>
       <p class="reminder-note">
-        A reminder will be set for <strong>${esc(reminderDate)}</strong>
+        A reminder will be set for <strong>${esc(formatDateEnUS(reminderDate))}</strong>
         — 3 days before the next charge.
       </p>
     </section>
@@ -445,6 +462,7 @@ function handleFile(name: string, text: string, isSample: boolean) {
       showError("No data found in file — is it a valid CSV?");
       return;
     }
+    state.isSample = isSample;
     if (isSample) {
       // For sample: prefill mapping and skip form
       mapData(rows, "Date", "Description", "Amount", "pos");

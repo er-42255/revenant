@@ -4,6 +4,12 @@ App builders cannot edit `skeleton/`. When an app needs something the public API
 
 <!-- requests below this line -->
 
+## CR-4 Format dates and amounts in en-US locale
+- app: zombie-subscriptions
+- need: rv-grave and rv-rising display dates using browser locale, but Zombie Subscriptions must format dates as "Mar 1, 2027" (en-US month-day-year) and amounts as "$1,240/yr" (en-US with thousands separators); skeleton should support passing a locale option to formatters or apps should be able to provide pre-formatted display values
+- proposed API: either (1) add `locale` attribute to rv-grave and rv-rising that defaults to undefined but can be set to "en-US", or (2) add a skeleton helper `formatDateEnUS(dateStr: string): string` and `formatAmountEnUS(amount: number): string` that apps can use to pre-format values before passing to UI
+- acceptance: dates display as "Mar 1, 2027" and amounts display with thousands separators when en-US locale is used; backward compatible
+
 ## CR-1 genSampleCsv helper for Zombie Subscriptions ✓ DONE
 - commit: 2905c55
 - app: zombie-subscriptions
