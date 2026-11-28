@@ -1,0 +1,204 @@
+/* Poltergeist Meetings — spectral violet on midnight */
+:root {
+  --rv-bg: #0f0c1d;
+  --rv-bg2: #17141f;
+  --rv-fg: #e8dfd0;
+  --rv-accent: #b79cff;
+  --rv-amber: #c8923a;
+  --rv-muted: #8b7ba8;
+  --rv-danger: #ff6b6b;
+  --rv-border: #2a1f40;
+  --rv-radius: 6px;
+  --rv-shadow: 0 4px 24px rgba(0,0,0,0.6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes flicker {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.95; }
+  }
+
+  .rv-flicker {
+    animation: flicker 8s infinite;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--rv-bg);
+  color: var(--rv-fg);
+  font-family: system-ui, sans-serif;
+  padding: 1.5rem;
+}
+
+header {
+  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--rv-border);
+  padding-bottom: 1rem;
+}
+
+h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+  color: var(--rv-accent);
+}
+
+header p {
+  margin: 0;
+  color: var(--rv-muted);
+  font-size: 0.9rem;
+}
+
+main {
+  max-width: 1200px;
+}
+
+button {
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--rv-radius);
+  border: 1px solid var(--rv-accent);
+  background: transparent;
+  color: var(--rv-accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 1rem;
+  transition: background 0.2s;
+}
+
+button:hover {
+  background: rgba(183, 156, 255, 0.1);
+}
+
+button:focus-visible {
+  outline: 3px solid var(--rv-amber);
+  outline-offset: 2px;
+}
+
+.freed-hours {
+  font-size: 1.1rem;
+  color: var(--rv-accent);
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  background: rgba(183, 156, 255, 0.05);
+  border-radius: var(--rv-radius);
+  border-left: 3px solid var(--rv-accent);
+}
+
+.charts-row {
+  display: grid;
+  gap: 2rem;
+  margin-bottom: 2rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+@media (max-width: 1000px) {
+  .charts-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chart-container {
+  background: var(--rv-bg2);
+  padding: 1.5rem;
+  border-radius: var(--rv-radius);
+  border: 1px solid var(--rv-border);
+}
+
+.chart-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--rv-fg);
+  margin-bottom: 1rem;
+}
+
+.grave-row {
+  margin-bottom: 2rem;
+}
+
+.grave-row-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--rv-muted);
+  text-transform: uppercase;
+  margin-bottom: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+.dialog-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+
+.dialog-overlay.active {
+  display: flex;
+}
+
+.dialog-box {
+  background: var(--rv-bg2);
+  border: 1px solid var(--rv-border);
+  border-radius: var(--rv-radius);
+  padding: 2rem;
+  max-width: 500px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: var(--rv-shadow);
+}
+
+.dialog-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--rv-accent);
+  margin: 0 0 1.5rem;
+}
+
+.draft {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  background: var(--rv-bg);
+  border: 1px solid var(--rv-border);
+  border-radius: var(--rv-radius);
+}
+
+.draft-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--rv-fg);
+  margin: 0 0 0.75rem;
+}
+
+.draft-text {
+  font-size: 0.85rem;
+  color: var(--rv-muted);
+  line-height: 1.5;
+  margin: 0 0 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.copy-btn {
+  display: inline-block;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.dialog-footer {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.dialog-footer button {
+  flex: 1;
+  margin-top: 0;
+  margin-bottom: 0;
+}
