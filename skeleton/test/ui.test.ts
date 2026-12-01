@@ -108,4 +108,22 @@ describe("UI Kit custom elements", () => {
     const html = el.shadowRoot?.innerHTML ?? "";
     expect(html).toContain("Dec 8, 2026");
   });
+
+  it("RvGrave shows 'unknown' instead of throwing on a next value that is not a date", () => {
+    const el = new RvGrave();
+    el.setAttribute("name", "Specter Sync");
+    el.setAttribute("next", "Jan 31, 2027");
+    expect(() => el.connectedCallback()).not.toThrow();
+    expect(el.shadowRoot?.innerHTML ?? "").toContain("unknown");
+  });
+
+  it("RvLoadChart sets bar heights through the CSSOM (no inline style in its markup)", () => {
+    const el = new RvLoadChart();
+    el.chartData = [2, 4, 8, 6, 1, 3, 5, 7].map((value, i) => ({ week: `W${i + 1}`, value, label: `${value} hrs` }));
+    el.connectedCallback();
+    const bars = Array.from(el.shadowRoot?.querySelectorAll<HTMLElement>(".bar") ?? []);
+    expect(bars).toHaveLength(8);
+    expect(bars[2].style.height).toBe("100%");
+    expect(bars.every((b) => parseFloat(b.style.height) > 0)).toBe(true);
+  });
 });

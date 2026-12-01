@@ -63,6 +63,14 @@ function applyStyles(root: ShadowRoot, css: string) {
  * File drop zone. Emits CustomEvent "rv-file" with detail { name, text }.
  * Keyboard: Enter / Space opens file picker.
  */
+
+/** A YYYY-MM-DD (or date-time) value as an en-US date; "unknown" when it is not a date. */
+function fmtDay(value: string, month: "short" | "long"): string {
+  const d = new Date(value.slice(0, 10) + "T00:00:00");
+  if (isNaN(d.getTime())) return "unknown";
+  return new Intl.DateTimeFormat("en-US", { year: "numeric", month, day: "numeric" }).format(d);
+}
+
 export class RvDropzone extends HTMLElement {
   #input!: HTMLInputElement;
 
@@ -206,10 +214,7 @@ export class RvGrave extends HTMLElement {
       ? `$${toll.toFixed(2)}/yr`
       : `${toll} ${unit}`;
 
-    const nextDisplay = next
-      ? new Intl.DateTimeFormat("en-US", { year:"numeric", month:"short", day:"numeric" })
-          .format(new Date(next.slice(0, 10) + "T00:00:00"))
-      : "unknown";
+    const nextDisplay = next ? fmtDay(next, "short") : "unknown";
 
     applyStyles(root, `
       :host {
@@ -605,7 +610,7 @@ export class RvLoadChart extends HTMLElement {
       return `
         <div class="bar-wrap">
           <div class="bar" role="img" aria-label="${esc(d.label)}: ${d.value}"
-               style="height:${pct}%"></div>
+               data-pct="${pct.toFixed(2)}"></div>
           <span class="week-label">${esc(d.week)}</span>
         </div>`;
     }).join("");
@@ -622,6 +627,11 @@ export class RvLoadChart extends HTMLElement {
         <tbody>${textRows}</tbody>
       </table>
     `;
+    // Heights go through the CSSOM: a style="" attribute is an inline style,
+    // which a page CSP without 'unsafe-inline' blocks (the bars stayed flat).
+    root.querySelectorAll<HTMLElement>(".bar").forEach((bar) => {
+      bar.style.height = `${bar.dataset.pct ?? 0}%`;
+    });
   }
 }
 
@@ -645,10 +655,7 @@ export class RvLayToRest extends HTMLElement {
     const amount = this.getAttribute("typical-amount")  ?? "";
     const key    = this.getAttribute("series-key")      ?? name;
 
-    const nextDisplay = next
-      ? new Intl.DateTimeFormat("en-US", { year:"numeric", month:"long", day:"numeric" })
-          .format(new Date(next.slice(0, 10) + "T00:00:00"))
-      : "unknown";
+    const nextDisplay = next ? fmtDay(next, "long") : "unknown";
 
     applyStyles(root, `
       :host {
