@@ -24,6 +24,8 @@ jobs:
           node-version: "20"
       - run: npm ci
       - run: npm run build
+      - run: npm test
+      - run: npm run lint
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

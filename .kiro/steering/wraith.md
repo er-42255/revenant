@@ -1,3 +1,7 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["apps/wraith-refills/**"]
+---
 # Wraith Refills — product steering
 
 ## One line
@@ -11,7 +15,7 @@ Wraith Refills is a micro-app built on the REVENANT skeleton, proving the kit wo
 2. **The skeleton carries the weight.** App code stays under 150 lines of TypeScript.
 3. **Explain every detection.** Each medication shows fill dates, predicted run-out, and cadence.
 4. **Calendar-correct.** Run-out dates respect the actual calendar.
-5. **Act, don't just alarm.** "Lay to rest" exports a reminder `.ics` 5 days before run-out.
+5. **Act, don't just alarm.** "Refill reminder" exports a reminder `.ics` 5 days before run-out.
 6. **Nothing phones home.** CSP blocks all network access.
 
 ## Who it is for

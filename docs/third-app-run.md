@@ -1,6 +1,12 @@
 # Third App Run Log — Wraith Refills
 
-The kit-proof run: one headless Kiro session given only `skeleton/kiro-kit/` (steering and spec templates) and `docs/third-app-brief.md` (five lines). Times are commit times from `git log` (UTC).
+The kit-proof run: one headless Kiro CLI session given `skeleton/kiro-kit/` (steering and spec templates) and `docs/third-app-brief.md` (five lines). Times are commit times from `git log` (UTC). This file was rewritten by hand from the git history on 2026-12-01.
+
+## What the session could see
+
+It was not a clean room. The always-on steering (`product.md`, `tech.md`) and the root README already named a medication-refill app and its 150-line budget, and the two finished apps were in the same repository. The steering file the run wrote for the app (`wraith.md`) had no front matter, so it loaded in every later session until it was given a `fileMatch` on 1 December. What the run tested is whether the kit and the public API were enough to build a third app without touching the skeleton. They were: the run changed nothing under `skeleton/`.
+
+## The session
 
 | Time (UTC) | Commit | Step |
 |---|---|---|
@@ -14,25 +20,16 @@ The kit-proof run: one headless Kiro session given only `skeleton/kiro-kit/` (st
 | 22:22 | `7a2c78a` | theme |
 | 22:22 | `bbba09e` | README |
 
-The session then ended with a Kiro server error ("server shut down unexpectedly") while it was running the boundary and size checks, so it never wrote an end time here. An earlier version of this file gave "approximately 165 minutes"; that figure measured from the first commit to a later fix session, not the build, and is withdrawn (corrected by hand on 2026-12-01 from the git history).
+The session then ended with a Kiro server error ("server shut down unexpectedly") while it was running the boundary and size checks. At that point the app was **312 non-blank lines** (main 261, rules 43, normalize 8), over its 150-line budget, and its sample did not render in a browser. An earlier version of this file gave "approximately 165 minutes" and "147 lines"; both described later states and are withdrawn.
 
-Later fixes, in other sessions: `39a2216` (2026-12-01 00:07, the sample renders), `4c5ec0b` (00:11, lines under 100 characters), `796f263` (03:06, sample relative to today, days left, status chips, contrast, CSP).
+## Later sessions and fixes
 
-**Non-blank TypeScript lines (apps/wraith-refills/src/):** 147, inside the 150-line budget.
+| Time (UTC) | Commit | By | Change | Lines after |
+|---|---|---|---|---|
+| 2026-12-01 00:07 | `39a2216` | Kiro | sample renders; app cut to the budget | 148 |
+| 00:11 | `4c5ec0b` | Kiro | lines under 100 characters | 160 |
+| 03:06 | `796f263` | Kiro | sample relative to today, days left, status chips, contrast, CSP | 147 |
+| 04:56 | `b525f75` | by hand | days-left value, `getElementById`, three-medication sample | 149 |
+| 12-01 | `3ee84bd` | by hand | fictional medicine names, six-fill sample with one late and one early refill, findings inside the card, "Refill reminder" wording, kit theming | 146 |
 
-## Post-launch fixes (2026-12-01)
-
-The following issues were corrected as part of the broader demo fix pass:
-
-- **Sample dates were absolute (March 2026)** — `makeSample()` now generates dates
-  relative to today, so next-refill dates always fall in the future.
-- **Annual toll showed "403 d/yr"** — the grave card now shows "days left" until
-  run-out instead of an annualised toll, which is more meaningful for medication tracking.
-- **Status chips rendered as floating pills between cards** — chips are now wrapped
-  in a `.grave-item` div together with their `rv-grave`, matching the zombie pattern.
-- **Drop-zone label was near-invisible on light theme** — `--rv-fg` and `--rv-muted`
-  colours updated to dark-on-light values with sufficient contrast.
-- **Inline `style=` blocked by CSP** — the `<p style="font-size:0.8em">` in the
-  drop-zone view was replaced by a `.disclaimer` CSS class; the CSP now also includes
-  `style-src 'self' 'unsafe-inline'` to allow shadow-DOM inline styles.
-- **Non-blank line count:** 147 (within the ≤150 budget; `src/` only: 126 + 4 + 17 = 147).
+Line counts are non-blank TypeScript lines in `apps/wraith-refills/src/`, as `npm run lint` counts them.
