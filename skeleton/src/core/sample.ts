@@ -12,13 +12,16 @@
  * Output is deterministic and includes header with no comment lines.
  */
 
-export function genSampleCsv(months: number = 14): string {
+export function genSampleCsv(months: number = 14, today: Date = new Date()): string {
   if (months < 1 || months > 60) {
     throw new Error("months must be between 1 and 60");
   }
 
   const lines = ["Date,Description,Amount"];
-  const startDate = new Date(2026, 0, 1); // Jan 1, 2026
+  // The statement runs up to today, as a real export would: a fixed start date put
+  // charges in the future, so every monthly zombie "rose" months from now.
+  const startDate = new Date(today.getFullYear(), today.getMonth() - (months - 1), 1);
+  const due = (d: Date) => d.getTime() <= today.getTime();
 
   // Subscription specs: amounts can be fixed or per-month array
   const subs = [
@@ -48,7 +51,7 @@ export function genSampleCsv(months: number = 14): string {
     {
       name: "GHOUL GAZETTE",
       cadence: "yearly" as const,
-      month: 0,
+      month: 0, // month index inside the statement window (mod 12): charged twice in 14 months
       day: 20,
       amount: 49.99,
     },
@@ -86,22 +89,22 @@ export function genSampleCsv(months: number = 14): string {
         const d = new Date(md.getFullYear(), md.getMonth(), sub.day);
         const amounts = "amounts" in sub ? sub.amounts : [sub.amount];
         const amt = amounts[Math.min(monthIdx, amounts.length - 1)];
-        lines.push(`${fmt(d)},"${sub.name}",${amt.toFixed(2)}`);
-      } else if (sub.cadence === "yearly" && md.getMonth() === sub.month) {
+        if (due(d)) lines.push(`${fmt(d)},"${sub.name}",${amt.toFixed(2)}`);
+      } else if (sub.cadence === "yearly" && monthIdx % 12 === sub.month) {
         const d = new Date(md.getFullYear(), md.getMonth(), sub.day);
-        lines.push(`${fmt(d)},"${sub.name}",${sub.amount.toFixed(2)}`);
+        if (due(d)) lines.push(`${fmt(d)},"${sub.name}",${sub.amount.toFixed(2)}`);
       }
     }
 
     // Rent (kept, negative)
     const rd = new Date(md.getFullYear(), md.getMonth(), 1);
-    lines.push(`${fmt(rd)},RENT PAYMENT,-1500.00`);
+    if (due(rd)) lines.push(`${fmt(rd)},RENT PAYMENT,-1500.00`);
 
     // Groceries (noise, negative)
     for (let i = 0; i < groceryDays.length; i++) {
       const gdt = new Date(md.getFullYear(), md.getMonth(), groceryDays[i]);
       const amt = groceryAmounts[(monthIdx * groceryDays.length + i) % groceryAmounts.length];
-      lines.push(`${fmt(gdt)},"GROCERY MARKET CHAIN",-${amt}.00`);
+      if (due(gdt)) lines.push(`${fmt(gdt)},"GROCERY MARKET CHAIN",-${amt}.00`);
     }
   }
 
