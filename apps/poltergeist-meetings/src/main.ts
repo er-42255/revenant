@@ -16,22 +16,50 @@ defineRevenantElements();
 
 interface SeriesWithSource extends Series {
   source: "from RRULE" | "detected from repeats";
-  startHour: number; // 0-23, extracted from the event's original dtstart
+  startHour: number;  // 0-23, local start hour from original DTSTART
+  durationMins: number; // typical meeting duration in minutes
 }
 
 const keptSeries = new Set<string>();
 
-/** Extract hour (0–23) from "YYYY-MM-DD HH:MM" or "YYYY-MM-DDTHH:MM"; defaults to 9. */
+/**
+ * Parse a floating ICS datetime (YYYYMMDDTHHMMSS or YYYY-MM-DD HH:MM) to hour.
+ * Also handles date-only strings — returns 9 as default.
+ */
 const extractHour = (d: string): number => {
-  const t = d.split(/[ T]/)[1];
-  const h = t ? parseInt(t.slice(0, 2), 10) : NaN;
-  return isNaN(h) ? 9 : h;
+  if (!d) return 9;
+  // "YYYYMMDDTHHMMSS" format from ICS parser
+  const tIdx = d.indexOf("T");
+  if (tIdx !== -1) {
+    const h = parseInt(d.slice(tIdx + 1, tIdx + 3), 10);
+    return isNaN(h) ? 9 : h;
+  }
+  // "YYYY-MM-DD HH:MM" format
+  const spIdx = d.indexOf(" ");
+  if (spIdx !== -1) {
+    const h = parseInt(d.slice(spIdx + 1, spIdx + 3), 10);
+    return isNaN(h) ? 9 : h;
+  }
+  return 9;
 };
 
-/** Duration in minutes between two ICS datetime strings; falls back to 60. */
+/**
+ * Duration in minutes between two floating ICS datetime strings.
+ * Strips any trailing Z and parses as local time to avoid UTC shift.
+ * Falls back to 60.
+ */
 const computeDuration = (s: string, e: string): number => {
-  const ms = new Date(s.replace(" ", "T") + "Z").getTime();
-  const me = new Date(e.replace(" ", "T") + "Z").getTime();
+  const toLocal = (v: string) => {
+    // "YYYYMMDDTHHMMSS" → "YYYY-MM-DDTHH:MM:SS"
+    const clean = v.replace(/Z$/i, "");
+    if (clean.length >= 15 && clean[8] === "T") {
+      return `${clean.slice(0,4)}-${clean.slice(4,6)}-${clean.slice(6,8)}` +
+             `T${clean.slice(9,11)}:${clean.slice(11,13)}:${clean.slice(13,15)}`;
+    }
+    return clean.replace(" ", "T");
+  };
+  const ms = new Date(toLocal(s)).getTime();
+  const me = new Date(toLocal(e)).getTime();
   return isNaN(ms) || isNaN(me) ? 60 : Math.max(1, Math.round((me - ms) / 60000));
 };
 
@@ -41,6 +69,7 @@ function handleFile(_: string, text: string) {
   const from = addDays(today, -365);
   const to = addDays(today, 56);
   const hourMap = new Map<string, number>();
+  const durationMap = new Map<string, number>();
   const rruleOcc: Occurrence[] = [];
   const detectedOcc: Occurrence[] = [];
 
@@ -49,7 +78,10 @@ function handleFile(_: string, text: string) {
     let dur = ev.duration || 60;
     if (ev.dtstart && ev.dtend) dur = computeDuration(ev.dtstart, ev.dtend);
     const key = normalize(ev.summary);
-    if (!hourMap.has(key)) hourMap.set(key, extractHour(ev.dtstart ?? ""));
+    if (!hourMap.has(key)) {
+      hourMap.set(key, extractHour(ev.dtstart ?? ""));
+      durationMap.set(key, dur);
+    }
 
     if (ev.rrule) {
       const dateOnlyStart = ev.dtstart ? ev.dtstart.slice(0, 10) : ev.dtstart;
@@ -85,6 +117,7 @@ function handleFile(_: string, text: string) {
     ...s,
     source: src,
     startHour: hourMap.get(s.key) ?? 9,
+    durationMins: durationMap.get(s.key) ?? 60,
     annualToll: s.annualToll / 60, // skeleton returns minutes; convert to hours
   });
 
@@ -133,7 +166,7 @@ function renderApp(series: SeriesWithSource[], today: string) {
     })
     .join("");
 
-  // Compute weekly load data (typicalAmount is minutes; convert to hours)
+  // Compute weekly load data for the next 8 weeks (hours per week)
   const loadData = [];
   for (let w = 0; w < 8; w++) {
     const ws = addDays(today, w * 7);
@@ -141,18 +174,18 @@ function renderApp(series: SeriesWithSource[], today: string) {
     let hours = 0;
     for (const s of series) {
       for (const occ of s.dates) {
-        if (occ >= ws && occ <= we) hours += s.typicalAmount / 60;
+        if (occ >= ws && occ <= we) hours += s.durationMins / 60;
       }
     }
     loadData.push({
-      week: ws,
+      week: ws.slice(5), // MM-DD
       value: Math.round(hours * 10) / 10,
-      label: `W${w + 1}`,
+      label: `${Math.round(hours * 10) / 10} hrs`,
     });
   }
 
-  // Compute week grid data (Mon–Sun of current week, by hour)
-  // s.dates are date-only strings; use s.startHour for the event's time slot.
+  // Compute week grid data: each occurrence occupies its start hour and
+  // spans ceil(durationMins / 60) cells.
   const todayDate = new Date(today + "T00:00:00Z");
   const dow = todayDate.getUTCDay();
   const diff = dow === 0 ? -6 : 1 - dow;
@@ -166,13 +199,17 @@ function renderApp(series: SeriesWithSource[], today: string) {
 
   for (const s of series) {
     const h = s.startHour;
+    const spanHours = Math.max(1, Math.ceil(s.durationMins / 60));
     for (const d of s.dates) {
       const eventDate = new Date(d + "T00:00:00Z");
       if (eventDate < mondayDate || eventDate >= sundayDate) continue;
       const dayOfWeek = eventDate.getUTCDay();
-      const k = `${dayOfWeek}-${h}`;
-      const ex = map.get(k) ?? { label: s.label, count: 0 };
-      map.set(k, { label: ex.label, count: ex.count + 1 });
+      for (let dh = 0; dh < spanHours; dh++) {
+        const cellHour = (h + dh) % 24;
+        const k = `${dayOfWeek}-${cellHour}`;
+        const ex = map.get(k) ?? { label: s.label, count: 0 };
+        map.set(k, { label: ex.label, count: ex.count + 1 });
+      }
     }
   }
 

@@ -116,7 +116,10 @@ function parseIcsDate(isoStr: string): string {
 }
 
 /**
- * Expand RRULE instances within a date range
+ * Expand RRULE instances within a date range.
+ * Handles FREQ=WEEKLY with multiple BYDAY entries (advance daily),
+ * FREQ=MONTHLY with BYDAY positional specifiers (e.g. 1TU),
+ * and COUNT/UNTIL bounds without double-counting.
  */
 export function expandEvent(
   event: IcsEvent,
@@ -130,14 +133,13 @@ export function expandEvent(
     return [];
   }
 
-  const instances: string[] = [];
   const rruleParts = parseRrule(event.rrule);
 
   if (!rruleParts) {
     return [event.dtstart].filter((d) => d >= from && d <= to);
   }
 
-  const dtstart = event.dtstart;
+  const instances: string[] = [];
   const freq = rruleParts.freq || "DAILY";
   const count = rruleParts.count;
   const until = rruleParts.until;
@@ -145,33 +147,85 @@ export function expandEvent(
   const byday = rruleParts.byday || [];
   const bymonthday = rruleParts.bymonthday || [];
 
-  let current = dtstart;
-  let instanceCount = 0;
+  // For WEEKLY with multiple BYDAY values, advance one day at a time
+  // so we can visit every weekday specified. For everything else use the
+  // normal frequency step.
+  const stepIsDaily = freq === "WEEKLY" && byday.length > 1;
 
-  while (instanceCount < (count || 1000)) {
-    if (current > (until || to)) break;
+  // For MONTHLY with positional BYDAY (e.g. "1TU", "-1FR"), generate the
+  // target date for each month directly instead of day-stepping.
+  const hasPositionalByday =
+    freq === "MONTHLY" &&
+    byday.length > 0 &&
+    byday.some((d) => /^[+-]?\d+/.test(d));
+
+  if (hasPositionalByday) {
+    // Generate month-by-month from dtstart
+    let [sy, sm] = event.dtstart.split("-").map(Number);
+    for (let n = 0; n < (count ?? 2000); n++) {
+      for (const bd of byday) {
+        const target = nthWeekdayOfMonth(sy, sm, bd);
+        if (!target) continue;
+        if (target > (until ?? to)) break;
+        if (target > to) break;
+        if (target >= event.dtstart && target >= from) {
+          instances.push(target);
+        }
+      }
+      sm += interval;
+      if (sm > 12) { sy += Math.floor((sm - 1) / 12); sm = ((sm - 1) % 12) + 1; }
+      // Safety: stop if we've gone past 'to'
+      if (`${sy}-${String(sm).padStart(2,"0")}-01` > to) break;
+    }
+    return instances.filter((d) => !event.exdate?.includes(d)).sort();
+  }
+
+  let current = event.dtstart;
+  let instanceCount = 0;
+  const limit = count ?? 2000;
+
+  while (instanceCount < limit) {
+    if (current > (until ?? to)) break;
     if (current > to) break;
 
-    const matches =
+    const matchesByday =
       byday.length === 0 || matchesWeekday(current, byday);
-    const matchesDay =
-      bymonthday.length === 0 || bymonthday.includes(parseInt(current.slice(8, 10)));
+    const matchesBymonthday =
+      bymonthday.length === 0 ||
+      bymonthday.includes(parseInt(current.slice(8, 10), 10));
 
-    if (matches && matchesDay && current >= from) {
-      instances.push(current);
+    // For WEEKLY with multi-BYDAY, also enforce that we're in a valid week
+    // (i.e. in the same week-of-interval as dtstart).
+    const matchesWeekInterval = (() => {
+      if (freq !== "WEEKLY") return true;
+      if (interval === 1) return true;
+      // Count how many full weeks elapsed since dtstart
+      const startD = toDayNum(event.dtstart);
+      const currD  = toDayNum(current);
+      const weeksSince = Math.floor((currD - startD) / 7);
+      return weeksSince % interval === 0;
+    })();
+
+    if (matchesByday && matchesBymonthday && matchesWeekInterval) {
       instanceCount++;
+      if (current >= from) instances.push(current);
     }
 
-    if (matches && matchesDay) {
-      instanceCount++;
-    }
-
-    current = addFreq(current, freq, interval);
+    // Advance: daily step for multi-BYDAY weekly, otherwise use frequency
+    current = stepIsDaily
+      ? addFreq(current, "DAILY", 1)
+      : addFreq(current, freq, interval);
   }
 
   return instances
     .filter((d) => !event.exdate?.includes(d))
     .sort();
+}
+
+/** Convert YYYY-MM-DD to a day number for arithmetic. */
+function toDayNum(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  return Math.floor(new Date(y, m - 1, d).getTime() / 86_400_000);
 }
 
 /**
@@ -204,6 +258,42 @@ function parseRrule(rrule: string): {
       ? parts.BYMONTHDAY.split(",").map(Number)
       : [],
   };
+}
+
+/**
+ * Return the Nth weekday of a given month, e.g. "1TU" = first Tuesday.
+ * Supports positive (1..5) and negative (-1 = last) positions.
+ * Returns null if the Nth occurrence doesn't exist in that month.
+ */
+function nthWeekdayOfMonth(year: number, month: number, byday: string): string | null {
+  const rfcDays = ["MO","TU","WE","TH","FR","SA","SU"];
+  const m = byday.match(/^([+-]?\d+)([A-Z]{2})$/i);
+  if (!m) return null;
+  const nth = parseInt(m[1], 10);
+  const dayAbbr = m[2].toUpperCase();
+  const target = rfcDays.indexOf(dayAbbr); // 0=MO…6=SU
+  if (target === -1) return null;
+
+  if (nth > 0) {
+    // Find first occurrence of target weekday in month, then skip (nth-1) weeks
+    const first = new Date(year, month - 1, 1);
+    // JS: 0=Sun,1=Mon,...,6=Sat; RFC: 0=Mon,...,6=Sun
+    const jsTarget = target === 6 ? 0 : target + 1;
+    const delta = (jsTarget - first.getDay() + 7) % 7;
+    const day = 1 + delta + (nth - 1) * 7;
+    const daysInMonth = new Date(year, month, 0).getDate();
+    if (day > daysInMonth) return null;
+    return `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+  } else {
+    // Negative: count from end of month
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const last = new Date(year, month - 1, daysInMonth);
+    const jsTarget = target === 6 ? 0 : target + 1;
+    const delta = (last.getDay() - jsTarget + 7) % 7;
+    const day = daysInMonth - delta + (nth + 1) * 7;
+    if (day < 1) return null;
+    return `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+  }
 }
 
 /**
