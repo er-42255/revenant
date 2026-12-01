@@ -127,6 +127,10 @@ fs.copyFileSync(
   path.join(skeletonDemoSite, "theme.css")
 );
 fs.copyFileSync(kitOut, path.join(skeletonDemoSite, "dist", "kit.js"));
+copyIfExists(
+  path.join(root, "skeleton", "demo.js"),
+  path.join(skeletonDemoSite, "demo.js")
+);
 
 // Write landing page
 const landingHtml = `<!DOCTYPE html>
