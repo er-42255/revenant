@@ -33,7 +33,7 @@ function showDropzone() {
     <p style="font-size:0.8em"><strong>Not medical advice.</strong> Fictional.</p>
     <rv-dropzone id="dz">Drop or click</rv-dropzone><button id="s">Sample</button>`;
   app().querySelector<any>("#dz")?.addEventListener("rv-file", (e: any) => handleFile(e.detail.text));
-  app().getElementById("s")?.addEventListener("click", () => handleFile(
+  app().querySelector("#s")?.addEventListener("click", () => handleFile(
     "Date,Medication,Days Supply\n01/15/2026,Aspirin,30\n02/14/2026,Aspirin,32\n" +
     "01/10/2026,Lisinopril,90\n04/10/2026,Lisinopril,88\n01/20/2026,Metformin,60\n" +
     "03/20/2026,Metformin,60\n02/01/2026,Vitamin D,180\n08/30/2026,Vitamin D,175\n"
