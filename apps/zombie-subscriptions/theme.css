@@ -13,6 +13,7 @@
   --rv-bg2:     #26211b;   /* cracked stone      */
   --rv-fg:      #d4cfca;   /* bone               */
   --rv-accent:  #7bd88f;   /* rot green          */
+  --rv-on-accent: #14110d; /* text on rot green  */
   --rv-amber:   #c8923a;   /* candle amber       */
   --rv-muted:   #7a736c;   /* old moss           */
   --rv-danger:  #d64545;   /* blood              */

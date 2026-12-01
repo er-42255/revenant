@@ -16,6 +16,7 @@ const THEME_DEFAULTS = `
     --rv-bg2:     #161b22;
     --rv-fg:      #e8dfd0;
     --rv-accent:  #4a7c59;
+    --rv-on-accent: #ffffff;
     --rv-amber:   #c8923a;
     --rv-muted:   #6e7681;
     --rv-danger:  #c0392b;
@@ -755,7 +756,7 @@ export class RvLayToRest extends HTMLElement {
       button:hover { opacity: 0.85; }
       button:focus-visible { outline: 3px solid var(--rv-amber); outline-offset: 2px; }
       .btn-confirm  { background: var(--rv-danger);  color: #fff; }
-      .btn-ics      { background: var(--rv-accent);  color: #fff; }
+      .btn-ics      { background: var(--rv-accent);  color: var(--rv-on-accent); }
       .btn-keep     { background: transparent; border: 1px solid var(--rv-accent); color: var(--rv-accent); }
     `);
 
@@ -765,7 +766,7 @@ export class RvLayToRest extends HTMLElement {
       <fieldset>
         <legend>${esc(legend)}</legend>
         <ol>
-          ${steps.map((t) => `<li><label><input type="checkbox">${t}</label></li>`).join("")}
+          ${steps.map((t) => `<li><label><input type="checkbox"><span>${t}</span></label></li>`).join("")}
         </ol>
       </fieldset>
       <div class="actions">

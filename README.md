@@ -66,7 +66,7 @@ Templates: `skeleton/kiro-kit/steering/{product,structure,tech}.md` and `skeleto
 | `rv-load-chart` | 8-week bar chart with a text table | `.chartData` |
 | `rv-lay-to-rest` | action panel with checklist and reminder `.ics` | `heading`, `steps`, `legend`, `next-label`, `amount-unit`, `remind-date`, `remind-summary`, `confirm-label`, `keep-label` |
 
-Every element is themed only through the `--rv-*` variables the page sets on `:root` (`--rv-bg`, `--rv-bg2`, `--rv-fg`, `--rv-accent`, `--rv-amber`, `--rv-muted`, `--rv-danger`, `--rv-border`, `--rv-radius`, `--rv-shadow`); the kit's defaults apply only where a page sets none. Every chart has a text table beside it.
+Every element is themed only through the `--rv-*` variables the page sets on `:root` (`--rv-bg`, `--rv-bg2`, `--rv-fg`, `--rv-accent`, `--rv-on-accent`, `--rv-amber`, `--rv-muted`, `--rv-danger`, `--rv-border`, `--rv-radius`, `--rv-shadow`); the kit's defaults apply only where a page sets none. Every chart has a text table beside it.
 
 **Public import path:** `@revenant/skeleton`
 
