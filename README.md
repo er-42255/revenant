@@ -1,8 +1,8 @@
-# REVENANT
+﻿# REVENANT
 
 A skeleton for apps that find **what keeps coming back**: recurring charges, recurring meetings, refills, any periodic drain hidden in a file you already have.
 
-Live: https://jaengtae-3926.github.io/revenant/ (three apps and the UI kit demo; every app has a *Try the sample* button).
+Live: https://er-42255.github.io/revenant/ (three apps and the UI kit demo; every app has a *Try the sample* button).
 
 ## Why?
 
