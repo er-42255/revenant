@@ -162,8 +162,8 @@ function showCrypt() {
       ${rChips?`<div class="rising-chips">${rChips}</div>`:""}
       <p class="row-counts">Rows: ${state.usedCount} used · ${state.creditCount} credits ·
         ${state.skipCount} unparseable</p>
-      <p class="cr-cite">C&amp;R Research 2022: consumers underestimate subscription spending
-        by 155% ($86 estimated vs $219 actual).
+      <p class="cr-cite">C+R Research, 2022: people guessed their subscriptions cost $86 a month;
+        itemised, they came to $219.
         <a href="https://www.crresearch.com/blog/subscription-service-statistics-and-costs/"
           target="_blank" rel="noopener">Source</a></p>
     </header>
