@@ -87,11 +87,15 @@ export function rules(
 ): Finding[] {
   const findings: Finding[] = [];
 
-  const priceCreep = checkPriceCreep(series);
-  if (priceCreep) findings.push(priceCreep);
-
   const risen = checkRisenFromTrial(series);
   if (risen) findings.push(risen);
+
+  // Only check price-creep if not risen from trial —
+  // the jump from trial price to full price is not creep.
+  if (!risen) {
+    const priceCreep = checkPriceCreep(series);
+    if (priceCreep) findings.push(priceCreep);
+  }
 
   const dupe = checkDuplicateHaunting(series, allSeries);
   if (dupe) findings.push(dupe);

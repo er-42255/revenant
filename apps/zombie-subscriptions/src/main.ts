@@ -310,20 +310,24 @@ function showCrypt() {
       .map((f) => `<span class="finding-chip">${esc(f.message)}</span>`)
       .join("");
     const keptClass = isKept ? " grave-kept" : "";
-    const findingsHtml = seriesFindings.length > 0 ? buildFindingsRow(s.key, findingChips) : "";
+    const findingsHtml = seriesFindings.length > 0
+      ? `<div class="findings-row">${findingChips}</div>`
+      : "";
     return `
-      <rv-grave
-        id="${esc(s.key)}"
-        name="${esc(s.label)}"
-        cadence="${esc(s.cadence)}"
-        next="${esc(s.nextDate)}"
-        toll="${s.annualToll.toFixed(2)}"
-        toll-unit="$"
-        stability="${s.stability.toFixed(3)}"
-        explain="${esc(s.explain)}"
-        class="grave-card${keptClass}"
-      ></rv-grave>
-      ${findingsHtml}
+      <div class="grave-item">
+        <rv-grave
+          id="${esc(s.key)}"
+          name="${esc(s.label)}"
+          cadence="${esc(s.cadence)}"
+          next="${esc(s.nextDate)}"
+          toll="${s.annualToll.toFixed(2)}"
+          toll-unit="$"
+          stability="${s.stability.toFixed(3)}"
+          explain="${esc(s.explain)}"
+          class="grave-card${keptClass}"
+        ></rv-grave>
+        ${findingsHtml}
+      </div>
     `;
   }).join("");
 
@@ -494,10 +498,6 @@ function buildRisingChips(series: Series[]): string {
     .map((s) => `<rv-rising date="${esc(s.nextDate)}" label="${esc(s.label)}"></rv-rising>`)
     .join("");
   return `<div class="rising-chips">${chips}</div>`;
-}
-
-function buildFindingsRow(key: string, chips: string): string {
-  return `<div class="findings-row" data-key="${esc(key)}">${chips}</div>`;
 }
 
 function monthDiff(from: string, to: string): number {

@@ -256,6 +256,13 @@ code {
   margin-bottom: 0;
 }
 
+/* ── Grave item wrapper (grave + its findings = one grid cell) ───────────── */
+.grave-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
 /* ── Grave cards (findings overlay) ─────────────────────────────────────── */
 .grave-card {
   /* rv-grave handles its own layout; kept graves are visually dimmed */
