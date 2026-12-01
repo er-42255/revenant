@@ -181,7 +181,7 @@ export class RvCrypt extends HTMLElement {
  * Fires rv-lay-to-rest { key } and rv-keep { key } bubbling events.
  */
 export class RvGrave extends HTMLElement {
-  static observedAttributes = ["name","cadence","next","toll","toll-unit","stability","explain"];
+  static observedAttributes = ["name","cadence","next","toll","toll-unit","toll-label","stability","explain"];
 
   // Also settable as a property object for programmatic use
   set data(val: { key: string; label: string; amount: number; cadence: string }) {
@@ -202,6 +202,7 @@ export class RvGrave extends HTMLElement {
     const next     = this.getAttribute("next")     ?? "";
     const toll     = parseFloat(this.getAttribute("toll") ?? "0");
     const unit     = this.getAttribute("toll-unit") ?? "$";
+    const tollLabel = this.getAttribute("toll-label") ?? "Annual toll";
     const stab     = parseFloat(this.getAttribute("stability") ?? "1");
     const explain  = this.getAttribute("explain")  ?? "";
     const key      = this.id || name;
@@ -335,7 +336,7 @@ export class RvGrave extends HTMLElement {
               <dd>${esc(nextDisplay)}</dd>
             </div>
             <div class="row">
-              <dt>Annual toll</dt>
+              <dt>${esc(tollLabel)}</dt>
               <dd class="toll-value">${esc(tollDisplay)}</dd>
             </div>
             <div class="row">

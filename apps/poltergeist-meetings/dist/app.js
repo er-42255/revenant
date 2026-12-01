@@ -51,7 +51,7 @@ var _=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var w=(t,e,n)=>(_(t,e
         grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
         gap: 1.25rem;
       }
-    `),this.shadowRoot.innerHTML+='<div class="grid" role="list"><slot></slot></div>'}},M,rt,P=class extends HTMLElement{constructor(){super();S(this,M);this.attachShadow({mode:"open"})}set data(n){this.setAttribute("name",n.label),this.setAttribute("cadence",n.cadence),this.setAttribute("toll",String(n.amount))}connectedCallback(){D(this,M,rt).call(this)}attributeChangedCallback(){this.isConnected&&D(this,M,rt).call(this)}};M=new WeakSet,rt=function(){let n=this.shadowRoot,r=this.getAttribute("name")??"Unknown",a=this.getAttribute("cadence")??"?",o=this.getAttribute("next")??"",s=parseFloat(this.getAttribute("toll")??"0"),i=this.getAttribute("toll-unit")??"$",d=parseFloat(this.getAttribute("stability")??"1"),l=this.getAttribute("explain")??"",u=this.id||r,p=d>=.8,m=p?"stable":"irregular",c=p?"var(--rv-accent)":"var(--rv-amber)",g=i==="$"?`$${s.toFixed(2)}/yr`:`${s} ${i}`,v=o?Et(o,"short"):"unknown";T(n,`
+    `),this.shadowRoot.innerHTML+='<div class="grid" role="list"><slot></slot></div>'}},M,rt,P=class extends HTMLElement{constructor(){super();S(this,M);this.attachShadow({mode:"open"})}set data(n){this.setAttribute("name",n.label),this.setAttribute("cadence",n.cadence),this.setAttribute("toll",String(n.amount))}connectedCallback(){D(this,M,rt).call(this)}attributeChangedCallback(){this.isConnected&&D(this,M,rt).call(this)}};M=new WeakSet,rt=function(){let n=this.shadowRoot,r=this.getAttribute("name")??"Unknown",a=this.getAttribute("cadence")??"?",o=this.getAttribute("next")??"",s=parseFloat(this.getAttribute("toll")??"0"),i=this.getAttribute("toll-unit")??"$",d=this.getAttribute("toll-label")??"Annual toll",l=parseFloat(this.getAttribute("stability")??"1"),u=this.getAttribute("explain")??"",p=this.id||r,m=l>=.8,c=m?"stable":"irregular",g=m?"var(--rv-accent)":"var(--rv-amber)",v=i==="$"?`$${s.toFixed(2)}/yr`:`${s} ${i}`,f=o?Et(o,"short"):"unknown";T(n,`
       :host {
         display: block;
         background: var(--rv-bg2);
@@ -115,9 +115,9 @@ var _=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var w=(t,e,n)=>(_(t,e
         border-radius: 999px;
         font-size: 0.75rem;
         font-weight: 600;
-        background: color-mix(in srgb, ${c} 20%, transparent);
-        color: ${c};
-        border: 1px solid ${c};
+        background: color-mix(in srgb, ${g} 20%, transparent);
+        color: ${g};
+        border: 1px solid ${g};
       }
       .explain {
         font-size: 0.75rem;
@@ -165,25 +165,25 @@ var _=(t,e,n)=>{if(!e.has(t))throw TypeError("Cannot "+n)};var w=(t,e,n)=>(_(t,e
           <dl>
             <div class="row">
               <dt>Next rising</dt>
-              <dd>${y(v)}</dd>
+              <dd>${y(f)}</dd>
             </div>
             <div class="row">
-              <dt>Annual toll</dt>
-              <dd class="toll-value">${y(g)}</dd>
+              <dt>${y(d)}</dt>
+              <dd class="toll-value">${y(v)}</dd>
             </div>
             <div class="row">
               <dt>Stability</dt>
-              <dd><span class="stability-badge">${y(m)}</span></dd>
+              <dd><span class="stability-badge">${y(c)}</span></dd>
             </div>
           </dl>
-          ${l?`<p class="explain">${y(l)}</p>`:""}
+          ${u?`<p class="explain">${y(u)}</p>`:""}
         </div>
         <div class="actions">
-          <button class="btn-lay" data-key="${y(u)}">Lay to rest</button>
-          <button class="btn-keep" data-key="${y(u)}">Still alive \u2014 keep</button>
+          <button class="btn-lay" data-key="${y(p)}">Lay to rest</button>
+          <button class="btn-keep" data-key="${y(p)}">Still alive \u2014 keep</button>
         </div>
       </article>
-    `,n.querySelector(".btn-lay")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-lay-to-rest",{bubbles:!0,composed:!0,detail:{key:u}}))}),n.querySelector(".btn-keep")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-keep",{bubbles:!0,composed:!0,detail:{key:u}}))})},P.observedAttributes=["name","cadence","next","toll","toll-unit","stability","explain"];var R,at,G=class extends HTMLElement{constructor(){super();S(this,R);this.attachShadow({mode:"open"})}connectedCallback(){D(this,R,at).call(this)}attributeChangedCallback(){this.isConnected&&D(this,R,at).call(this)}};R=new WeakSet,at=function(){let n=this.shadowRoot,r=this.getAttribute("label")??"",a=this.getAttribute("date")??"",o="";if(a){let s=new Date(a.slice(0,10)+"T00:00:00").getTime()-Date.now(),i=Math.ceil(s/864e5);o=i>0?`in ${i} day${i===1?"":"s"}`:i===0?"today":"past due"}T(n,`
+    `,n.querySelector(".btn-lay")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-lay-to-rest",{bubbles:!0,composed:!0,detail:{key:p}}))}),n.querySelector(".btn-keep")?.addEventListener("click",()=>{this.dispatchEvent(new CustomEvent("rv-keep",{bubbles:!0,composed:!0,detail:{key:p}}))})},P.observedAttributes=["name","cadence","next","toll","toll-unit","toll-label","stability","explain"];var R,at,G=class extends HTMLElement{constructor(){super();S(this,R);this.attachShadow({mode:"open"})}connectedCallback(){D(this,R,at).call(this)}attributeChangedCallback(){this.isConnected&&D(this,R,at).call(this)}};R=new WeakSet,at=function(){let n=this.shadowRoot,r=this.getAttribute("label")??"",a=this.getAttribute("date")??"",o="";if(a){let s=new Date(a.slice(0,10)+"T00:00:00").getTime()-Date.now(),i=Math.ceil(s/864e5);o=i>0?`in ${i} day${i===1?"":"s"}`:i===0?"today":"past due"}T(n,`
       :host {
         display: inline-flex;
         align-items: center;

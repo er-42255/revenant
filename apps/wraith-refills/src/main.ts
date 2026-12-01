@@ -27,8 +27,9 @@ function makeSample(): string {
     return `${p2(r.getMonth()+1)}/${p2(r.getDate())}/${r.getFullYear()}`;
   };
   return "Date,Medication,Days Supply\n" +
-    `${off(-55)},Metformin,30\n${off(-25)},Metformin,30\n` +
-    `${off(-80)},Lisinopril,90\n${off(-85)},Vitamin D,180\n${off(5)},Vitamin D,180`;
+    `${off(-58)},Metformin,30\n${off(-28)},Metformin,30\n` +
+    `${off(-170)},Lisinopril,90\n${off(-80)},Lisinopril,90\n` +
+    `${off(-61)},Atorvastatin,30\n${off(-31)},Atorvastatin,30`;
 }
 
 function showDropzone() {
@@ -72,7 +73,7 @@ function handleFile(text: string) {
       }
       if (!occs.length) {
         app().innerHTML = `<p>No data</p><button id="b" class="btn">←</button>`;
-        app().getElementById("b")?.addEventListener("click", showDropzone); return;
+        document.getElementById("b")?.addEventListener("click", showDropzone); return;
       }
       state.occurrences = occs;
       state.series = detectAll(groupBy(occs), normalize).series;
@@ -80,7 +81,7 @@ function handleFile(text: string) {
     });
   } catch {
     app().innerHTML = `<p>Could not parse file.</p><button id="b" class="btn">←</button>`;
-    app().getElementById("b")?.addEventListener("click", showDropzone);
+    document.getElementById("b")?.addEventListener("click", showDropzone);
   }
 }
 
@@ -95,8 +96,9 @@ function showCrypt() {
       const statusCls = dl2<0 ? "chip chip-late" : dl2<=7 ? "chip chip-warn" : "chip chip-ok";
       const statusTxt = dl2<0 ? `${Math.abs(dl2)}d overdue` : dl2===0 ? "today" : `in ${dl2}d`;
       return `<div class="grave-item"><rv-grave id="${esc(s.key)}" name="${esc(s.label)}"
-        cadence="${esc(s.cadence)}" next="${esc(runOut)}" toll="${dl>=0?dl:0}"
-        toll-unit="days left" stability="${s.stability.toFixed(2)}" explain="${esc(s.explain)}">
+        cadence="${esc(s.cadence)}" next="${esc(runOut)}" toll="${Math.max(dl2,0)}"
+        toll-unit="days left" toll-label="Supply"
+        stability="${s.stability.toFixed(2)}" explain="${esc(s.explain)}">
         </rv-grave>
         <div class="card-chips">
           <span class="${statusCls}">${esc(statusTxt)}</span>${fnd}
@@ -106,7 +108,7 @@ function showCrypt() {
     <p class="stats">${state.series.length} medication${state.series.length!==1?"s":""} tracked</p>
     <button id="b" class="btn btn-ghost">← New</button>
     <rv-crypt>${html}</rv-crypt>`;
-  app().getElementById("b")?.addEventListener("click", () => {
+  document.getElementById("b")?.addEventListener("click", () => {
     state.series=[]; state.occurrences=[]; showDropzone();
   });
   app().addEventListener("rv-lay-to-rest", (e: Event) => {
@@ -120,8 +122,8 @@ function showCrypt() {
           series-key="${esc(s.key)}"></rv-lay-to-rest>
         <p class="reminder-note">Reminder: ${esc(fmtDate(remind))} (5 days before run-out)</p>
         <button id="dl" class="btn">Download reminder .ics</button>`;
-      app().getElementById("b")?.addEventListener("click", showCrypt);
-      app().getElementById("dl")?.addEventListener("click", () => {
+      document.getElementById("b")?.addEventListener("click", showCrypt);
+      document.getElementById("dl")?.addEventListener("click", () => {
         const ics = writeReminderIcs({summary:`Refill ${s.label}`,date:remind,alarmOffset:0});
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));
