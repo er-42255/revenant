@@ -287,3 +287,17 @@ describe("detectAll", () => {
     expect(result.singles).toContain("single");
   });
 });
+
+describe("explain reads as a sentence", () => {
+  it("says 'every month' and 'every two weeks', not 'every monthly'", () => {
+    const occ = (date: string): Occurrence =>
+      ({ label: "t", key: "t", date, amount: 9.99, unit: "money", source: "t" });
+    const monthly = detectSeries(
+      Array.from({ length: 6 }, (_, i) => occ(addMonthsClamped("2026-01-15", i))));
+    expect(monthly?.explain).toContain("every month (");
+    const biweekly = detectSeries(
+      Array.from({ length: 6 }, (_, i) => occ(addDays("2026-01-05", i * 14))));
+    expect(biweekly?.explain).toContain("every two weeks (");
+    expect(`${monthly?.explain} ${biweekly?.explain}`).not.toMatch(/every (monthly|biweekly)/);
+  });
+});

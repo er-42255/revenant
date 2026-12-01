@@ -6,11 +6,12 @@
  * candle-amber highlight.
  */
 
-// ─── Shared base CSS injected into every shadow root ──────────────────────────
-// (inherits --rv-* from the host document via CSS custom property inheritance
-//  through :host, which pierces shadow boundaries for inherited props)
-const BASE = `
-  :host {
+// ─── Theme defaults and shared base CSS ───────────────────────────────────────
+// The --rv-* variables are inherited from the page. Declaring them on :host here
+// would override the app's theme, so the defaults live in a document-level sheet
+// with zero specificity (:where(:root)); any app :root rule wins over it.
+const THEME_DEFAULTS = `
+  :where(:root) {
     --rv-bg:      #0d1117;
     --rv-bg2:     #161b22;
     --rv-fg:      #e8dfd0;
@@ -21,6 +22,18 @@ const BASE = `
     --rv-border:  #30363d;
     --rv-radius:  6px;
     --rv-shadow:  0 4px 24px rgba(0,0,0,0.6);
+  }`;
+
+function adoptThemeDefaults() {
+  if (typeof document === "undefined" || !("adoptedStyleSheets" in document)) return;
+  if (typeof CSSStyleSheet === "undefined" || !("replaceSync" in CSSStyleSheet.prototype)) return;
+  const defaults = new CSSStyleSheet();
+  defaults.replaceSync(THEME_DEFAULTS);
+  document.adoptedStyleSheets = [defaults, ...document.adoptedStyleSheets];
+}
+
+const BASE = `
+  :host {
     font-family: system-ui, sans-serif;
     color: var(--rv-fg);
   }
@@ -71,6 +84,12 @@ function fmtDay(value: string, month: "short" | "long"): string {
   return new Intl.DateTimeFormat("en-US", { year: "numeric", month, day: "numeric" }).format(d);
 }
 
+/** How a cadence reads on a card. */
+const CADENCE_LABEL: Record<string, string> = {
+  weekly: "weekly", biweekly: "every two weeks", fourweekly: "every four weeks",
+  monthly: "monthly", quarterly: "quarterly", yearly: "yearly",
+};
+
 export class RvDropzone extends HTMLElement {
   #input!: HTMLInputElement;
 
@@ -90,7 +109,7 @@ export class RvDropzone extends HTMLElement {
         transition: background 0.2s, border-color 0.2s;
       }
       :host([drag]) {
-        background: rgba(74,124,89,0.15);
+        background: color-mix(in srgb, var(--rv-accent) 15%, transparent);
         border-color: var(--rv-amber);
       }
       :host(:focus-visible) { outline: 3px solid var(--rv-amber); outline-offset: 2px; }
@@ -99,15 +118,19 @@ export class RvDropzone extends HTMLElement {
       .hint { color: var(--rv-muted); font-size: 0.8rem; margin-top: 0.25rem; }
     `);
 
+    // accept="csv" or accept="ics" narrows the hint and the picker; no attribute = both.
+    const kind = (this.getAttribute("accept") ?? "").toLowerCase();
+    const hint = kind === "csv" ? "CSV file" : kind === "ics" ? "ICS calendar file" : "CSV or ICS";
     root.innerHTML += `
       <span class="icon" aria-hidden="true">⚰️</span>
       <p><slot>Drop a file here, or press Enter to browse</slot></p>
-      <p class="hint">CSV or ICS — nothing leaves your device</p>
+      <p class="hint">${hint} — nothing leaves your device</p>
     `;
 
     this.#input = document.createElement("input");
     this.#input.type = "file";
-    this.#input.accept = ".csv,.ics,text/csv,text/calendar";
+    this.#input.accept = kind === "csv" ? ".csv,text/csv"
+      : kind === "ics" ? ".ics,text/calendar" : ".csv,.ics,text/csv,text/calendar";
     this.#input.setAttribute("aria-hidden", "true");
     this.#input.tabIndex = -1;
     Object.assign(this.#input.style, { position: "absolute", opacity: "0", pointerEvents: "none" });
@@ -181,7 +204,8 @@ export class RvCrypt extends HTMLElement {
  * Fires rv-lay-to-rest { key } and rv-keep { key } bubbling events.
  */
 export class RvGrave extends HTMLElement {
-  static observedAttributes = ["name","cadence","next","toll","toll-unit","toll-label","stability","explain"];
+  static observedAttributes = ["name","cadence","next","toll","toll-unit","toll-label",
+    "next-label","lay-label","keep-label","stability","explain"];
 
   // Also settable as a property object for programmatic use
   set data(val: { key: string; label: string; amount: number; cadence: string }) {
@@ -203,6 +227,11 @@ export class RvGrave extends HTMLElement {
     const toll     = parseFloat(this.getAttribute("toll") ?? "0");
     const unit     = this.getAttribute("toll-unit") ?? "$";
     const tollLabel = this.getAttribute("toll-label") ?? "Annual toll";
+    const nextLabel = this.getAttribute("next-label") ?? "Next rising";
+    // An empty lay-label or keep-label hides that button.
+    const layLabel  = this.getAttribute("lay-label")  ?? "Lay to rest";
+    const keepLabel = this.getAttribute("keep-label") ?? "Still alive — keep";
+    const cadenceText = CADENCE_LABEL[cadence] ?? cadence;
     const stab     = parseFloat(this.getAttribute("stability") ?? "1");
     const explain  = this.getAttribute("explain")  ?? "";
     const key      = this.id || name;
@@ -228,6 +257,9 @@ export class RvGrave extends HTMLElement {
         transition: transform 0.15s;
       }
       :host(:hover) { transform: translateY(-2px); }
+      article { display: flex; flex-direction: column; height: 100%; }
+      .findings { display: flex; flex-wrap: wrap; gap: 0 0.35rem; }
+      ::slotted([slot="finding"]) { margin-top: 0.5rem; }
       @media (prefers-reduced-motion: no-preference) {
         :host { animation: grave-rise 0.4s ease both; }
       }
@@ -236,7 +268,8 @@ export class RvGrave extends HTMLElement {
         to   { opacity: 1; transform: translateY(0); }
       }
       .stone {
-        background: linear-gradient(160deg, #2a2f38 0%, #1c2128 100%);
+        background: linear-gradient(160deg,
+          color-mix(in srgb, var(--rv-bg2) 88%, var(--rv-fg)) 0%, var(--rv-bg2) 100%);
         border-bottom: 1px solid var(--rv-border);
         padding: 1.25rem 1rem 0.75rem;
         position: relative;
@@ -264,7 +297,7 @@ export class RvGrave extends HTMLElement {
         letter-spacing: 0.05em;
         text-transform: uppercase;
       }
-      .body { padding: 1rem; }
+      .body { padding: 1rem; flex: 1; }
       .row {
         display: flex;
         justify-content: space-between;
@@ -296,7 +329,7 @@ export class RvGrave extends HTMLElement {
         gap: 0.5rem;
         padding: 0.75rem 1rem;
         border-top: 1px solid var(--rv-border);
-        background: rgba(0,0,0,0.2);
+        background: color-mix(in srgb, var(--rv-bg) 55%, transparent);
       }
       button {
         flex: 1;
@@ -309,30 +342,30 @@ export class RvGrave extends HTMLElement {
         cursor: pointer;
         transition: background 0.15s;
       }
-      button:hover { background: rgba(255,255,255,0.08); }
+      button:hover { background: color-mix(in srgb, var(--rv-fg) 8%, transparent); }
       button:focus-visible { outline: 3px solid var(--rv-amber); outline-offset: 2px; }
       .btn-lay {
         border-color: var(--rv-danger);
         color: var(--rv-danger);
       }
-      .btn-lay:hover { background: rgba(192,57,43,0.15); }
+      .btn-lay:hover { background: color-mix(in srgb, var(--rv-danger) 15%, transparent); }
       .btn-keep {
         border-color: var(--rv-accent);
         color: var(--rv-accent);
       }
-      .btn-keep:hover { background: rgba(74,124,89,0.15); }
+      .btn-keep:hover { background: color-mix(in srgb, var(--rv-accent) 15%, transparent); }
     `);
 
     root.innerHTML = `
-      <article role="listitem" aria-label="${esc(name)} — ${cadence}">
+      <article role="listitem" aria-label="${esc(name)} — ${esc(cadenceText)}">
         <div class="stone">
           <h3 class="name">${esc(name)}</h3>
-          <p class="cadence">${esc(cadence)}</p>
+          <p class="cadence">${esc(cadenceText)}</p>
         </div>
         <div class="body">
           <dl>
             <div class="row">
-              <dt>Next rising</dt>
+              <dt>${esc(nextLabel)}</dt>
               <dd>${esc(nextDisplay)}</dd>
             </div>
             <div class="row">
@@ -345,10 +378,11 @@ export class RvGrave extends HTMLElement {
             </div>
           </dl>
           ${explain ? `<p class="explain">${esc(explain)}</p>` : ""}
+          <div class="findings"><slot name="finding"></slot></div>
         </div>
         <div class="actions">
-          <button class="btn-lay" data-key="${esc(key)}">Lay to rest</button>
-          <button class="btn-keep" data-key="${esc(key)}">Still alive — keep</button>
+          ${layLabel ? `<button class="btn-lay" data-key="${esc(key)}">${esc(layLabel)}</button>` : ""}
+          ${keepLabel ? `<button class="btn-keep" data-key="${esc(key)}">${esc(keepLabel)}</button>` : ""}
         </div>
       </article>
     `;
@@ -398,7 +432,7 @@ export class RvRising extends HTMLElement {
         align-items: center;
         gap: 0.5rem;
         padding: 0.35rem 0.75rem;
-        background: rgba(200,146,58,0.15);
+        background: color-mix(in srgb, var(--rv-amber) 15%, transparent);
         border: 1px solid var(--rv-amber);
         border-radius: 999px;
         font-size: 0.85rem;
@@ -441,9 +475,11 @@ export class RvHauntedWeek extends HTMLElement {
       table {
         border-collapse: collapse;
         font-size: 0.75rem;
-        min-width: 540px;
+        min-width: 360px;
         width: 100%;
+        table-layout: fixed;
       }
+      th.corner { width: 3.4rem; }
       th {
         padding: 0.25rem 0.5rem;
         color: var(--rv-muted);
@@ -461,17 +497,16 @@ export class RvHauntedWeek extends HTMLElement {
         font-size: 0.7rem;
       }
       td.cell {
-        width: 1.8rem;
-        height: 1.2rem;
-        border: 1px solid rgba(255,255,255,0.03);
+        height: 1.5rem;
+        border: 1px solid color-mix(in srgb, var(--rv-fg) 7%, transparent);
         background: var(--rv-bg2);
         cursor: default;
         position: relative;
       }
-      td.cell[data-count="1"] { background: rgba(74,124,89,0.3); }
-      td.cell[data-count="2"] { background: rgba(74,124,89,0.55); }
-      td.cell[data-count="3"] { background: rgba(200,146,58,0.6); }
-      td.cell[data-count="4"] { background: rgba(192,57,43,0.6); }
+      td.cell[data-count="1"] { background: color-mix(in srgb, var(--rv-accent) 45%, transparent); }
+      td.cell[data-count="2"] { background: color-mix(in srgb, var(--rv-amber) 75%, transparent); }
+      td.cell[data-count="3"],
+      td.cell[data-count="4"] { background: color-mix(in srgb, var(--rv-danger) 75%, transparent); }
       @media (prefers-reduced-motion: no-preference) {
         td.cell[data-rattle="1"] { animation: rattle 0.5s ease infinite; }
       }
@@ -497,12 +532,15 @@ export class RvHauntedWeek extends HTMLElement {
     `);
 
     // Build grid
-    let headerRow = `<tr><th scope="col" class="hour-label"></th>`;
+    const hours = this.#data.map((c) => c.hour);
+    const firstHour = Math.max(0, Math.min(8, ...hours));
+    const lastHour  = Math.min(23, Math.max(18, ...hours));
+    let headerRow = `<tr><th scope="col" class="hour-label corner"></th>`;
     for (const d of days) headerRow += `<th scope="col">${d}</th>`;
     headerRow += `</tr>`;
 
     let bodyRows = "";
-    for (let h = 0; h < 24; h++) {
+    for (let h = firstHour; h <= lastHour; h++) {
       const hLabel = `${String(h).padStart(2,"0")}:00`;
       bodyRows += `<tr><th scope="row" class="hour-label">${hLabel}</th>`;
       for (let d = 0; d < 7; d++) {
@@ -643,7 +681,9 @@ export class RvLoadChart extends HTMLElement {
  * Emits rv-confirmed-lay { key }, rv-keep { key }, rv-ics-download { icsText }
  */
 export class RvLayToRest extends HTMLElement {
-  static observedAttributes = ["name","next-date","typical-amount","series-key"];
+  static observedAttributes = ["name","next-date","typical-amount","series-key",
+    "heading","next-label","amount-unit","legend","steps","confirm-label","keep-label",
+    "remind-date","remind-summary"];
 
   constructor() { super(); this.attachShadow({ mode: "open" }); }
   connectedCallback() { this.#render(); }
@@ -655,6 +695,25 @@ export class RvLayToRest extends HTMLElement {
     const next   = this.getAttribute("next-date")       ?? "";
     const amount = this.getAttribute("typical-amount")  ?? "";
     const key    = this.getAttribute("series-key")      ?? name;
+    // Wording defaults are for subscriptions; steps="a|b|c" replaces the checklist,
+    // and an empty confirm-label or keep-label hides that button.
+    const heading   = this.getAttribute("heading")     ?? "Lay to rest";
+    const nextLabel = this.getAttribute("next-label")  ?? "Next charge";
+    const unit      = this.getAttribute("amount-unit") ?? "$";
+    const legend    = this.getAttribute("legend")      ?? "Cancellation checklist";
+    const stepsAttr = this.getAttribute("steps");
+    const confirmLabel = this.getAttribute("confirm-label") ?? "Mark laid to rest";
+    const keepLabel    = this.getAttribute("keep-label")    ?? "Still alive — keep it";
+    const steps = stepsAttr ? stepsAttr.split("|").map((t) => esc(t.trim())) : [
+      "Find your account in the app or website",
+      "Navigate to subscriptions or billing",
+      `Select <em>${esc(name)}</em> and request cancellation`,
+      "Save the confirmation email or screenshot",
+      "Check next statement to confirm no charge",
+    ];
+    const remindDate    = this.getAttribute("remind-date") || next;
+    const remindSummary = this.getAttribute("remind-summary") ?? `Check: ${name} cancelled?`;
+    const amountText = !amount ? "" : unit === "$" ? ` · $${esc(amount)}` : ` · ${esc(amount)} ${esc(unit)}`;
 
     const nextDisplay = next ? fmtDay(next, "long") : "unknown";
 
@@ -701,22 +760,18 @@ export class RvLayToRest extends HTMLElement {
     `);
 
     root.innerHTML = `
-      <h3>Lay to rest: ${esc(name)}</h3>
-      <p class="sub">Next charge: ${esc(nextDisplay)}${amount ? ` · $${esc(amount)}` : ""}</p>
+      <h3>${esc(heading)}: ${esc(name)}</h3>
+      <p class="sub">${esc(nextLabel)}: ${esc(nextDisplay)}${amountText}</p>
       <fieldset>
-        <legend>Cancellation checklist</legend>
+        <legend>${esc(legend)}</legend>
         <ol>
-          <li><label><input type="checkbox">Find your account in the app or website</label></li>
-          <li><label><input type="checkbox">Navigate to subscriptions or billing</label></li>
-          <li><label><input type="checkbox">Select <em>${esc(name)}</em> and request cancellation</label></li>
-          <li><label><input type="checkbox">Save the confirmation email or screenshot</label></li>
-          <li><label><input type="checkbox">Check next statement to confirm no charge</label></li>
+          ${steps.map((t) => `<li><label><input type="checkbox">${t}</label></li>`).join("")}
         </ol>
       </fieldset>
       <div class="actions">
         <button class="btn-ics" id="ics-btn">Download reminder .ics</button>
-        <button class="btn-confirm" id="confirm-btn">Mark laid to rest</button>
-        <button class="btn-keep" id="keep-btn">Still alive — keep it</button>
+        ${confirmLabel ? `<button class="btn-confirm" id="confirm-btn">${esc(confirmLabel)}</button>` : ""}
+        ${keepLabel ? `<button class="btn-keep" id="keep-btn">${esc(keepLabel)}</button>` : ""}
       </div>
     `;
 
@@ -731,7 +786,7 @@ export class RvLayToRest extends HTMLElement {
       }));
     });
     root.getElementById("ics-btn")?.addEventListener("click", () => {
-      const icsText = buildReminderIcs(name, next || new Date().toISOString().slice(0, 10));
+      const icsText = buildReminderIcs(remindSummary, remindDate || new Date().toISOString().slice(0, 10));
       this.dispatchEvent(new CustomEvent("rv-ics-download", {
         bubbles: true, composed: true, detail: { key, icsText },
       }));
@@ -757,6 +812,7 @@ function esc(s: string): string {
 function buildReminderIcs(summary: string, date: string): string {
   const stamp = new Date().toISOString().replace(/[-:]/g,"").slice(0,15) + "Z";
   const dtval = date.replace(/-/g,"");
+  const text  = summary.replace(/([\\,;])/g, "\\$1");   // RFC 5545 TEXT escaping
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -765,11 +821,11 @@ function buildReminderIcs(summary: string, date: string): string {
     `UID:revenant-${stamp}@revenant`,
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${dtval}`,
-    `SUMMARY:Check: ${summary} cancelled?`,
+    `SUMMARY:${text}`,
     "BEGIN:VALARM",
     "TRIGGER:-P1D",
     "ACTION:DISPLAY",
-    `DESCRIPTION:Verify ${summary} cancellation`,
+    `DESCRIPTION:${text}`,
     "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR",
@@ -778,6 +834,7 @@ function buildReminderIcs(summary: string, date: string): string {
 
 // ─── Registration ─────────────────────────────────────────────────────────────
 export function defineRevenantElements() {
+  if (!customElements.get("rv-grave")) adoptThemeDefaults();
   if (!customElements.get("rv-dropzone"))      customElements.define("rv-dropzone",      RvDropzone);
   if (!customElements.get("rv-crypt"))         customElements.define("rv-crypt",         RvCrypt);
   if (!customElements.get("rv-grave"))         customElements.define("rv-grave",         RvGrave);

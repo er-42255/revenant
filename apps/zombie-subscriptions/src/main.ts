@@ -1,6 +1,6 @@
 import {
   defineRevenantElements, parseCsv, parseDate, parseAmount, dateOrderHint,
-  detectAll, groupBy, addDays, genSampleCsv, writeReminderIcs,
+  detectAll, groupBy, addDays, genSampleCsv,
   type Occurrence, type Series,
 } from "@revenant/skeleton";
 import { normalize } from "./normalize";
@@ -32,7 +32,7 @@ function showDropzone() {
         <h1 class="app-title">Zombie Subscriptions</h1>
         <p class="app-lead">Drop a bank statement CSV and see every subscription as a grave.</p>
       </header>
-      <rv-dropzone id="dz">Drop CSV here, or press Enter to browse</rv-dropzone>
+      <rv-dropzone id="dz" accept="csv">Drop CSV here, or press Enter to browse</rv-dropzone>
       <p class="sample-hint">No statement handy?
         <button id="sample-btn" class="btn-ghost">Try the sample</button></p>
       <p class="privacy-note">Files never leave your device.
@@ -102,6 +102,9 @@ function mapData(rows: Record<string,string>[], dc: string, xc: string, ac: stri
   showCrypt();
 }
 
+/** A zombie that got hungrier costs its latest price from now on, not its median. */
+const tollNow = (s: Series) => s.lastAmount * s.periodsPerYear;
+
 function showCrypt() {
   const findingsMap: Record<string,Finding[]> = {};
   for (const s of state.series) findingsMap[s.key] = rules(s, state.series);
@@ -111,13 +114,13 @@ function showCrypt() {
     if (ak!==bk) return ak-bk;
     const as2=a.stability>=0.8?1:0, bs2=b.stability>=0.8?1:0;
     if (as2!==bs2) return bs2-as2;
-    return b.annualToll-a.annualToll;
+    return tollNow(b)-tollNow(a);
   });
 
   const activeToll = visible.filter(s => !state.kept.has(s.key))
-    .reduce((sum,s) => sum+s.annualToll, 0);
+    .reduce((sum,s) => sum+tollNow(s), 0);
   const laid = state.series.filter(s => state.laid.has(s.key));
-  const laidToll = laid.reduce((sum,s) => sum+s.annualToll, 0);
+  const laidToll = laid.reduce((sum,s) => sum+tollNow(s), 0);
 
   let earliestDate="", latestDate="";
   for (const o of state.occurrences) {
@@ -131,13 +134,13 @@ function showCrypt() {
 
   const gravesHtml = visible.map(s => {
     const sf=findingsMap[s.key]??[];
-    const chips=sf.map(f=>`<span class="finding-chip">${esc(f.message)}</span>`).join("");
+    const chips=sf.map(f=>`<span slot="finding" class="finding-chip">${esc(f.message)}</span>`)
+      .join("");
     const kc=state.kept.has(s.key)?" grave-kept":"";
-    const fRow = chips ? `<div class="findings-row">${chips}</div>` : "";
-    return `<div class="grave-item"><rv-grave id="${esc(s.key)}" name="${esc(s.label)}"
-      cadence="${esc(s.cadence)}" next="${esc(s.nextDate)}" toll="${s.annualToll.toFixed(2)}"
+    return `<rv-grave id="${esc(s.key)}" name="${esc(s.label)}"
+      cadence="${esc(s.cadence)}" next="${esc(s.nextDate)}" toll="${tollNow(s).toFixed(2)}"
       toll-unit="$" stability="${s.stability.toFixed(3)}" explain="${esc(s.explain)}"
-      class="grave-card${kc}"></rv-grave>${fRow}</div>`;
+      class="grave-card${kc}">${chips}</rv-grave>`;
   }).join("");
 
   const today = new Date().toISOString().slice(0,10);
@@ -195,7 +198,8 @@ function showLayToRest(series: Series) {
     <section class="ltr-section">
       <button id="ltr-back" class="btn-ghost">← Back to graveyard</button>
       <rv-lay-to-rest name="${esc(series.label)}" next-date="${esc(series.nextDate)}"
-        typical-amount="${series.typicalAmount.toFixed(2)}" series-key="${esc(series.key)}">
+        typical-amount="${series.lastAmount.toFixed(2)}" series-key="${esc(series.key)}"
+        remind-date="${esc(remind)}" remind-summary="${esc(`Verify ${series.label} cancelled`)}">
       </rv-lay-to-rest>
       <p class="reminder-note">Reminder set for <strong>${esc(fmtDate(remind))}</strong>
         — 3 days before the next charge.</p>
@@ -204,15 +208,6 @@ function showLayToRest(series: Series) {
   main.addEventListener("rv-confirmed-lay", (e: Event) => {
     const key=(e as CustomEvent<{key:string}>).detail.key;
     state.laid.add(key); state.kept.delete(key); showCrypt();
-  }, {once:true});
-  main.addEventListener("rv-ics-download", (e: Event) => {
-    const {key,icsText}=(e as CustomEvent<{key:string;icsText:string}>).detail; void icsText;
-    const ics = writeReminderIcs({
-      summary:`Verify ${series.label} cancelled`, date:remind, alarmOffset:0,
-    });
-    const a=document.createElement("a");
-    a.href=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));
-    a.download=`${key.replace(/\s+/g,"-")}-reminder.ics`; a.click();
   }, {once:true});
   main.addEventListener("rv-keep", (e: Event) => {
     state.kept.add((e as CustomEvent<{key:string}>).detail.key); showCrypt();

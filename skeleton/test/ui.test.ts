@@ -126,4 +126,65 @@ describe("UI Kit custom elements", () => {
     expect(bars[2].style.height).toBe("100%");
     expect(bars.every((b) => parseFloat(b.style.height) > 0)).toBe(true);
   });
+  it("RvGrave shows findings inside the card through its finding slot", () => {
+    const el = new RvGrave();
+    el.setAttribute("name", "Moonlit Streaming");
+    el.innerHTML = '<span slot="finding">This zombie got hungrier</span>';
+    el.connectedCallback();
+    const slot = el.shadowRoot?.querySelector('.body slot[name="finding"]');
+    expect(slot).not.toBeNull();
+    expect(el.shadowRoot?.querySelector(".actions slot")).toBeNull();
+  });
+
+  it("RvGrave takes its labels from attributes, and an empty keep-label hides that button", () => {
+    const el = new RvGrave();
+    el.setAttribute("name", "Duskaline 20 mg");
+    el.setAttribute("cadence", "fourweekly");
+    el.setAttribute("next-label", "Runs out");
+    el.setAttribute("lay-label", "Refill reminder");
+    el.setAttribute("keep-label", "");
+    el.connectedCallback();
+    const html = el.shadowRoot?.innerHTML ?? "";
+    expect(html).toContain("Runs out");
+    expect(html).toContain("Refill reminder");
+    expect(html).toContain("every four weeks");
+    expect(el.shadowRoot?.querySelector(".btn-keep")).toBeNull();
+  });
+
+  it("RvDropzone accept=ics names one format and filters the picker", () => {
+    const el = new RvDropzone();
+    el.setAttribute("accept", "ics");
+    el.connectedCallback();
+    expect(el.shadowRoot?.innerHTML ?? "").toContain("ICS calendar file");
+    expect(el.shadowRoot?.innerHTML ?? "").not.toContain("CSV or ICS");
+    expect(el.querySelector("input")?.accept).toBe(".ics,text/calendar");
+  });
+
+  it("RvLayToRest uses the app's heading and checklist, and hides empty buttons", () => {
+    const el = new RvLayToRest();
+    el.setAttribute("name", "Lanternol 5 mg");
+    el.setAttribute("heading", "Refill reminder");
+    el.setAttribute("steps", "Count what is left|Ask for the refill");
+    el.setAttribute("legend", "Before it runs out");
+    el.setAttribute("confirm-label", "");
+    el.setAttribute("keep-label", "");
+    el.connectedCallback();
+    const html = el.shadowRoot?.innerHTML ?? "";
+    expect(html).toContain("Refill reminder: Lanternol 5 mg");
+    expect(el.shadowRoot?.querySelectorAll("li")).toHaveLength(2);
+    expect(html).toContain("Before it runs out");
+    expect(html).not.toContain("Cancellation checklist");
+    expect(el.shadowRoot?.querySelector("#confirm-btn")).toBeNull();
+    expect(el.shadowRoot?.querySelector("#keep-btn")).toBeNull();
+  });
+
+  it("RvHauntedWeek shows the hours that hold meetings, at least 08:00 to 18:00", () => {
+    const el = new RvHauntedWeek();
+    el.weekData = [{ day: 1, hour: 7, label: "Early sync", count: 1 }];
+    el.connectedCallback();
+    const rows = Array.from(el.shadowRoot?.querySelectorAll('table[role="grid"] tbody tr') ?? []);
+    expect(rows).toHaveLength(12);
+    expect(rows[0].textContent).toContain("07:00");
+    expect(rows[rows.length - 1].textContent).toContain("18:00");
+  });
 });

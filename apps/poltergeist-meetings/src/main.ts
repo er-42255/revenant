@@ -15,7 +15,10 @@ interface SeriesX extends Series {
 }
 
 const keptSeries = new Set<string>();
-const esc = (v: string) => v.replace(/"/g, "&quot;");
+const esc = (v: string) => v.replace(/&/g,"&amp;").replace(/</g,"&lt;")
+  .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const fmtWeek = (d: string) =>
+  new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric"}).format(new Date(d+"T00:00:00"));
 
 const extractHour = (d: string): number => {
   const tIdx = d.indexOf("T");
@@ -107,7 +110,7 @@ function renderApp(series: SeriesX[], today: string) {
     for (const s of series)
       for (const occ of s.dates) if (occ>=ws && occ<=we) hrs += s.durationMins/60;
     const v = Math.round(hrs*10)/10;
-    return { week: ws.slice(5), value: v, label: `${v} hrs` };
+    return { week: fmtWeek(ws), value: v, label: `${v} hrs` };
   });
 
   const todayUTC = new Date(today+"T00:00:00Z");
@@ -134,8 +137,8 @@ function renderApp(series: SeriesX[], today: string) {
   });
 
   app.innerHTML = `
-    <div class="freed-hours">Potential saved: <strong>${freed}</strong> hrs/year
-      if laid to rest</div>
+    <div class="freed-hours">Recurring meetings take <strong>${freed}</strong> hrs a year
+      ${keptSeries.size ? "(kept series not counted)" : ""}</div>
     <div class="charts-row">
       <div class="chart-container"><div class="chart-title">Weekly Load (8 weeks)</div>
         <rv-load-chart id="load-chart"></rv-load-chart></div>
@@ -162,17 +165,23 @@ function showLayToRest(s: SeriesX, series: SeriesX[], today: string) {
   const draftsEl = document.getElementById("dialog-drafts");
   const keepEl = document.getElementById("dialog-keep");
   if (nameEl) nameEl.textContent = s.label;
-  const h = s.annualToll.toFixed(1);
+  const h = s.annualToll.toFixed(1), half = (s.annualToll/2).toFixed(1);
   const msgs = [
-    { title:"End the series",  text:`Hi, cancel ${s.label}. It takes ${h} hrs/yr.` },
-    { title:"Biweekly",        text:`Move ${s.label} to biweekly? Save ${h} hrs/yr.` },
-    { title:"Make optional",   text:`${s.label} optional? Currently ${h} hrs/yr.` },
+    { title:"End the series", text:`Hi all,\nI'd like to end "${s.label}". It takes about ${h} `+
+      `hours a year of each person's time, and I think we can cover it in writing. If you `+
+      `still need it, reply this week and I'll keep it.` },
+    { title:"Biweekly", text:`Hi all,\ncould we move "${s.label}" to every other week? That `+
+      `gives each of us back about ${half} hours a year. If something can't wait, I'll set `+
+      `up a short call.` },
+    { title:"Make optional", text:`Hi all,\nfrom next week "${s.label}" is optional. It takes `+
+      `about ${h} hours a year, so join when the agenda needs you; I'll share notes `+
+      `after each one.` },
   ];
   if (draftsEl) {
     draftsEl.innerHTML = msgs.map(m =>
       `<div class="draft"><div class="draft-title">${m.title}</div>
-       <div class="draft-text">${m.text}</div>
-       <button class="copy-btn" data-text="${m.text.replace(/"/g,"&quot;")}">Copy</button></div>`
+       <div class="draft-text">${esc(m.text)}</div>
+       <button class="copy-btn" data-text="${esc(m.text)}">Copy</button></div>`
     ).join("");
     document.querySelectorAll(".copy-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -198,7 +207,7 @@ function showDropzone() {
   const app = document.getElementById("app");
   if (!app) return;
   app.innerHTML = `
-    <rv-dropzone id="dz">Drop an .ics calendar export or click to upload</rv-dropzone>
+    <rv-dropzone id="dz" accept="ics">Drop an .ics calendar export or click to upload</rv-dropzone>
     <button id="sample-btn">Try the sample</button>`;
   document.querySelector<any>("#dz")?.addEventListener("rv-file", (e: any) =>
     handleFile(e.detail.name, e.detail.text));

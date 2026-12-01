@@ -1,6 +1,6 @@
 import {
   defineRevenantElements, parseCsv, parseDate, detectAll, groupBy,
-  addDays, writeReminderIcs, type Occurrence, type Series,
+  addDays, type Occurrence, type Series,
 } from "@revenant/skeleton";
 import { normalize } from "./normalize";
 import { rules } from "./rules";
@@ -16,6 +16,10 @@ function esc(s: string) {
 
 const dl = (runOut: string) =>
   Math.round((new Date(runOut+"T00:00:00Z").getTime()-Date.now())/86400000);
+const runOutOf = (s: Series) => addDays(s.dates[s.dates.length-1], Math.round(s.lastAmount));
+const chip = (cls: string, t: string) =>
+  `<span slot="finding" class="chip ${cls}">${esc(t)}</span>`;
+const STEPS = "Count what is left|Ask the pharmacy or prescriber for the refill|Pick it up in time";
 const fmtDate = (d: string) =>
   new Intl.DateTimeFormat("en-US",{year:"numeric",month:"short",day:"numeric"})
     .format(new Date(d+"T00:00:00"));
@@ -26,10 +30,13 @@ function makeSample(): string {
     const r = new Date(); r.setDate(r.getDate()+n);
     return `${p2(r.getMonth()+1)}/${p2(r.getDate())}/${r.getFullYear()}`;
   };
+  // Fictional medicines: one refilled late once, one stockpiled early once, one quarterly.
+  const fills: [string, number, number[]][] = [
+    ["Duskaline 20 mg", 30, [-178,-148,-118,-86,-56,-26]],
+    ["Cryptazine 10 mg", 30, [-170,-140,-110,-95,-65,-35,-5]],
+    ["Lanternol 5 mg", 90, [-440,-350,-260,-170,-80]]];
   return "Date,Medication,Days Supply\n" +
-    `${off(-58)},Metformin,30\n${off(-28)},Metformin,30\n` +
-    `${off(-170)},Lisinopril,90\n${off(-80)},Lisinopril,90\n` +
-    `${off(-61)},Atorvastatin,30\n${off(-31)},Atorvastatin,30`;
+    fills.flatMap(([m, n, ds]) => ds.map(d => `${off(d)},${m},${n}`)).join("\n");
 }
 
 function showDropzone() {
@@ -37,7 +44,7 @@ function showDropzone() {
     <h1>Wraith Refills</h1>
     <p class="lead">Track recurring medications and see when each refill is due.</p>
     <p class="disclaimer"><strong>Not medical advice.</strong> Sample data is fictional.</p>
-    <rv-dropzone id="dz">Drop pharmacy CSV or click to browse</rv-dropzone>
+    <rv-dropzone id="dz" accept="csv">Drop pharmacy CSV or click to browse</rv-dropzone>
     <button id="s" class="btn">Try the sample</button>`;
   app().querySelector<any>("#dz")?.addEventListener(
     "rv-file", (e: any) => handleFile(e.detail.text));
@@ -89,20 +96,17 @@ function showCrypt() {
   const html = state.series
     .sort((a,b) => b.annualToll-a.annualToll)
     .map(s => {
-      const fnd = rules(s, state.series)
-        .map(f => `<span class="chip">${esc(f.message)}</span>`).join("");
-      const runOut = addDays(s.dates[s.dates.length-1], Math.round(s.amounts[s.amounts.length-1]));
-      const dl2 = dl(runOut);
-      const statusCls = dl2<0 ? "chip chip-late" : dl2<=7 ? "chip chip-warn" : "chip chip-ok";
+      const all = rules(s), ok = all.filter(f => f.rule==="on-time").length;
+      const fnd = all.filter(f => f.rule!=="on-time").map(f => chip("", f.message)).join("");
+      const onTime = all.length ? chip("", `${ok} of ${all.length} refills on time`) : "";
+      const runOut = runOutOf(s), dl2 = dl(runOut);
+      const statusCls = dl2<0 ? "chip-late" : dl2<=7 ? "chip-warn" : "chip-ok";
       const statusTxt = dl2<0 ? `${Math.abs(dl2)}d overdue` : dl2===0 ? "today" : `in ${dl2}d`;
-      return `<div class="grave-item"><rv-grave id="${esc(s.key)}" name="${esc(s.label)}"
-        cadence="${esc(s.cadence)}" next="${esc(runOut)}" toll="${Math.max(dl2,0)}"
-        toll-unit="days left" toll-label="Supply"
+      return `<rv-grave id="${esc(s.key)}" name="${esc(s.label)}" cadence="${esc(s.cadence)}"
+        next="${esc(runOut)}" next-label="Runs out" toll="${Math.max(dl2,0)}" toll-unit="days"
+        toll-label="Supply left" lay-label="Refill reminder" keep-label=""
         stability="${s.stability.toFixed(2)}" explain="${esc(s.explain)}">
-        </rv-grave>
-        <div class="card-chips">
-          <span class="${statusCls}">${esc(statusTxt)}</span>${fnd}
-        </div></div>`;
+        ${chip(statusCls, statusTxt)}${fnd}${onTime}</rv-grave>`;
     }).join("");
   app().innerHTML = `<h1>Wraith Refills</h1>
     <p class="stats">${state.series.length} medication${state.series.length!==1?"s":""} tracked</p>
@@ -114,21 +118,15 @@ function showCrypt() {
   app().addEventListener("rv-lay-to-rest", (e: Event) => {
     const s = state.series.find(x => x.key===(e as any).detail.key);
     if (s) {
-      const runOut = addDays(s.dates[s.dates.length-1], Math.round(s.amounts[s.amounts.length-1]));
-      const remind = addDays(runOut,-5);
+      const runOut = runOutOf(s), remind = addDays(runOut,-5);
       app().innerHTML = `<button id="b" class="btn btn-ghost">←</button>
-        <rv-lay-to-rest name="${esc(s.label)}" next-date="${esc(runOut)}"
-          typical-amount="${s.typicalAmount.toFixed(0)}"
-          series-key="${esc(s.key)}"></rv-lay-to-rest>
-        <p class="reminder-note">Reminder: ${esc(fmtDate(remind))} (5 days before run-out)</p>
-        <button id="dl" class="btn">Download reminder .ics</button>`;
+        <rv-lay-to-rest name="${esc(s.label)}" next-date="${esc(runOut)}" series-key="${esc(s.key)}"
+          typical-amount="${s.lastAmount.toFixed(0)}" amount-unit="days per fill" steps="${STEPS}"
+          heading="Refill reminder" next-label="Runs out" legend="Before it runs out"
+          confirm-label="" keep-label="" remind-date="${esc(remind)}"
+          remind-summary="Refill ${esc(s.label)}"></rv-lay-to-rest>
+        <p class="reminder-note">Reminder: ${esc(fmtDate(remind))} (5 days before run-out)</p>`;
       document.getElementById("b")?.addEventListener("click", showCrypt);
-      document.getElementById("dl")?.addEventListener("click", () => {
-        const ics = writeReminderIcs({summary:`Refill ${s.label}`,date:remind,alarmOffset:0});
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));
-        a.download = `${s.key}-reminder.ics`; a.click();
-      });
     }
   });
 }

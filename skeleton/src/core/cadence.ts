@@ -26,6 +26,12 @@ export interface Series {
   explain: string;
 }
 
+/** How each cadence reads in a sentence ("rose 14 times, every month"). */
+export const EVERY: Record<Cadence, string> = {
+  weekly: "every week", biweekly: "every two weeks", fourweekly: "every four weeks",
+  monthly: "every month", quarterly: "every quarter", yearly: "every year",
+};
+
 interface CadenceConfig {
   name: Cadence;
   periodDays: number;
@@ -195,7 +201,7 @@ export function detectSeries(
     periodsPerYear,
     annualToll: typicalAmount * periodsPerYear,
     stability: calculateStability(amounts),
-    explain: `rose ${sorted.length} times, every ${cfg.name} (±${cfg.tolerance} days), ${Math.round(best.regularity * 100)}% regular`,
+    explain: `rose ${sorted.length} times, ${EVERY[cfg.name]} (±${cfg.tolerance} days), ${Math.round(best.regularity * 100)}% regular`,
   };
 }
 
