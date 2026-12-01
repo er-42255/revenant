@@ -207,8 +207,8 @@ export class RvGrave extends HTMLElement {
       : `${toll} ${unit}`;
 
     const nextDisplay = next
-      ? new Intl.DateTimeFormat(undefined, { year:"numeric", month:"short", day:"numeric" })
-          .format(new Date(next + "T00:00:00"))
+      ? new Intl.DateTimeFormat("en-US", { year:"numeric", month:"short", day:"numeric" })
+          .format(new Date(next.slice(0, 10) + "T00:00:00"))
       : "unknown";
 
     applyStyles(root, `
@@ -379,7 +379,7 @@ export class RvRising extends HTMLElement {
 
     let countdown = "";
     if (dateAt) {
-      const ms = new Date(dateAt + "T00:00:00").getTime() - Date.now();
+      const ms = new Date(dateAt.slice(0, 10) + "T00:00:00").getTime() - Date.now();
       const days = Math.ceil(ms / 86_400_000);
       countdown = days > 0 ? `in ${days} day${days === 1 ? "" : "s"}`
                 : days === 0 ? "today"
@@ -646,8 +646,8 @@ export class RvLayToRest extends HTMLElement {
     const key    = this.getAttribute("series-key")      ?? name;
 
     const nextDisplay = next
-      ? new Intl.DateTimeFormat(undefined, { year:"numeric", month:"long", day:"numeric" })
-          .format(new Date(next + "T00:00:00"))
+      ? new Intl.DateTimeFormat("en-US", { year:"numeric", month:"long", day:"numeric" })
+          .format(new Date(next.slice(0, 10) + "T00:00:00"))
       : "unknown";
 
     applyStyles(root, `

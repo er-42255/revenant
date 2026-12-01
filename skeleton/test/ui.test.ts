@@ -98,4 +98,14 @@ describe("UI Kit custom elements", () => {
     el.connectedCallback();
     expect(el.shadowRoot?.innerHTML).toContain("Specter charges");
   });
+
+  it("RvGrave accepts datetime next attribute and shows en-US date", () => {
+    const el = new RvGrave();
+    el.setAttribute("name", "Specter Sync");
+    el.setAttribute("cadence", "weekly");
+    el.setAttribute("next", "2026-12-08T09:00:00");
+    el.connectedCallback();
+    const html = el.shadowRoot?.innerHTML ?? "";
+    expect(html).toContain("Dec 8, 2026");
+  });
 });
