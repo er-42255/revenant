@@ -31,7 +31,7 @@ Line counts are non-blank TypeScript lines in each app's `src/`, checked by `npm
 
 ## Build your own
 
-Copy `skeleton/kiro-kit/` (steering and spec templates), write a five-line brief, and let Kiro fill the spec, the steering and the app. An app supplies three things:
+Copy the **Kiro kit** in `skeleton/kiro-kit/` (steering and spec templates), write a five-line brief, and let Kiro fill the spec, the steering and the app. An app supplies three things:
 
 - `normalize(label)`: what counts as "the same thing"
 - `rules(series)`: what is worth flagging
