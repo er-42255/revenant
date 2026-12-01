@@ -1,9 +1,24 @@
 # Third App Run Log — Wraith Refills
 
-**Start time:** 2026-11-28 22:20:38 UTC
-**End time:** 2026-12-01 00:05:50 UTC
-**Elapsed:** approximately 165 minutes (2 h 45 m) across the build session
-**Non-blank TypeScript lines (apps/wraith-refills/src/):** 148
+The kit-proof run: one headless Kiro session given only `skeleton/kiro-kit/` (steering and spec templates) and `docs/third-app-brief.md` (five lines). Times are commit times from `git log` (UTC).
+
+| Time (UTC) | Commit | Step |
+|---|---|---|
+| 2026-11-28 22:20 | `2dac2c5` | start run log |
+| 22:21 | `1a4a413` | spec filled from the kit template |
+| 22:21 | `cd0b141` | steering filled from the kit template |
+| 22:21 | `356db8e` | app scaffold |
+| 22:21 | `bd89682` | normalize and rules |
+| 22:21 | `9ca3f70` | main |
+| 22:22 | `39d0278` | tests for normalize and rules |
+| 22:22 | `7a2c78a` | theme |
+| 22:22 | `bbba09e` | README |
+
+The session then ended with a Kiro server error ("server shut down unexpectedly") while it was running the boundary and size checks, so it never wrote an end time here. An earlier version of this file gave "approximately 165 minutes"; that figure measured from the first commit to a later fix session, not the build, and is withdrawn (corrected by hand on 2026-12-01 from the git history).
+
+Later fixes, in other sessions: `39a2216` (2026-12-01 00:07, the sample renders), `4c5ec0b` (00:11, lines under 100 characters), `796f263` (03:06, sample relative to today, days left, status chips, contrast, CSP).
+
+**Non-blank TypeScript lines (apps/wraith-refills/src/):** 147, inside the 150-line budget.
 
 ## Post-launch fixes (2026-12-01)
 
