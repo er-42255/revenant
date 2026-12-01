@@ -3,26 +3,34 @@
  * - detects at least one series per medication
  * - all next-refill dates are valid YYYY-MM-DD strings
  * - no NaN in annualToll or typicalAmount
+ * - next-refill dates are in the future (sample is relative to today)
  */
 import { describe, it, expect } from "vitest";
 import { parseCsv, parseDate, detectAll, groupBy, addDays, type Occurrence }
   from "@revenant/skeleton";
 import { normalize } from "../src/normalize";
 
-const SAMPLE_CSV =
-  "Date,Medication,Days Supply\n" +
-  "01/15/2026,Aspirin,30\n" +
-  "02/14/2026,Aspirin,32\n" +
-  "01/10/2026,Lisinopril,90\n" +
-  "04/10/2026,Lisinopril,88\n" +
-  "01/20/2026,Metformin,60\n" +
-  "03/20/2026,Metformin,60\n" +
-  "02/01/2026,Vitamin D,180\n" +
-  "08/30/2026,Vitamin D,175\n";
+function makeSampleCsv(): string {
+  const today = new Date();
+  const off = (d: number) => {
+    const r = new Date(today); r.setDate(r.getDate()+d);
+    const m = String(r.getMonth()+1).padStart(2,"0");
+    const dy = String(r.getDate()).padStart(2,"0");
+    return `${m}/${dy}/${r.getFullYear()}`;
+  };
+  return [
+    "Date,Medication,Days Supply",
+    `${off(-55)},Metformin,30`,
+    `${off(-25)},Metformin,30`,
+    `${off(-80)},Lisinopril,90`,
+    `${off(-85)},Vitamin D,180`,
+    `${off(5)},Vitamin D,180`,
+  ].join("\n");
+}
 
 describe("wraith sample render path", () => {
-  it("detects refill series and produces valid next-refill dates", () => {
-    const rows = parseCsv(SAMPLE_CSV);
+  it("detects refill series and produces valid next-refill dates in the future", () => {
+    const rows = parseCsv(makeSampleCsv());
     expect(rows.length).toBeGreaterThan(0);
 
     const occs: Occurrence[] = [];
@@ -39,26 +47,25 @@ describe("wraith sample render path", () => {
     expect(occs.length).toBeGreaterThan(0);
 
     const series = detectAll(groupBy(occs), normalize).series;
-
-    // At least one series detected
     expect(series.length).toBeGreaterThanOrEqual(1);
 
+    const today = new Date().toISOString().slice(0,10);
+
     for (const s of series) {
-      // No NaN in key fields
       expect(isNaN(s.annualToll)).toBe(false);
       expect(isNaN(s.typicalAmount)).toBe(false);
       expect(s.annualToll).toBeGreaterThan(0);
 
-      // next-refill date is a valid YYYY-MM-DD string
       const lastFill = s.dates[s.dates.length - 1];
       const supply = s.amounts[s.amounts.length - 1];
       const runOut = addDays(lastFill, Math.round(supply));
       expect(runOut).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-      // days-left is a number
-      const msPerDay = 1000 * 60 * 60 * 24;
+      // next-refill should be in the future for a relative sample
+      expect(runOut >= today).toBe(true);
+
       const daysLeft = Math.round(
-        (new Date(runOut + "T00:00:00Z").getTime() - Date.now()) / msPerDay
+        (new Date(runOut + "T00:00:00Z").getTime() - Date.now()) / 86400000
       );
       expect(isNaN(daysLeft)).toBe(false);
     }

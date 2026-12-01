@@ -1,98 +1,98 @@
 /* Wraith Refills theme — medicine cabinet green on cream */
 :root {
-  --rv-primary: #4a9d6f;
   --rv-bg: #faf7f2;
-  --rv-text: #2d2d2d;
-  --rv-border: #e0d5c7;
+  --rv-bg2: #f0ebe2;
+  --rv-fg: #1a1a1a;
+  --rv-accent: #2d7a4f;
+  --rv-amber: #b35c00;
+  --rv-muted: #4a4a4a;
+  --rv-danger: #c0392b;
+  --rv-border: #c8bfb0;
+  --rv-radius: 8px;
+  --rv-shadow: 0 2px 12px rgba(0,0,0,0.1);
 }
+
+*, *::before, *::after { box-sizing: border-box; }
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: var(--rv-bg);
-  color: var(--rv-text);
+  color: var(--rv-fg);
   margin: 0;
   padding: 0;
 }
 
 main {
-  max-width: 1000px;
+  max-width: 900px;
   margin: 0 auto;
-  padding: 2rem;
+  padding: 2rem 1.5rem;
 }
 
-header {
-  margin-bottom: 2rem;
-}
+h1 { margin: 0 0 0.5rem; color: var(--rv-accent); }
+h2 { margin: 0 0 1rem; }
+p  { margin: 0 0 0.75rem; }
 
-h1 {
-  margin: 0 0 0.5rem;
-  color: var(--rv-primary);
-}
+.lead { color: var(--rv-muted); font-size: 1rem; }
+.disclaimer { color: var(--rv-muted); font-size: 0.85rem; font-style: italic; }
+.stats { color: var(--rv-muted); font-size: 0.9rem; }
+.reminder-note { color: var(--rv-muted); font-size: 0.85rem; }
 
-.stats {
-  font-size: 0.9rem;
-  color: #666;
-}
-
-button {
-  background: var(--rv-primary);
-  color: white;
+.btn {
+  background: var(--rv-accent);
+  color: #fff;
   border: none;
-  padding: 0.5rem 1rem;
-  border-radius: 0.25rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: var(--rv-radius);
   cursor: pointer;
-  font-size: 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
+.btn:hover { opacity: 0.88; }
+.btn:focus-visible { outline: 3px solid var(--rv-amber); outline-offset: 2px; }
 
-button:hover {
-  opacity: 0.9;
-}
-
-button.btn-ghost {
+.btn-ghost {
   background: transparent;
-  color: var(--rv-primary);
-  text-decoration: underline;
+  color: var(--rv-accent);
+  border: 1px solid var(--rv-accent);
+}
+.btn-ghost:hover { background: rgba(45,122,79,0.08); }
+
+.map-form { display: flex; flex-direction: column; gap: 1rem; max-width: 400px; }
+.map-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; }
+.map-form select {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--rv-border);
+  border-radius: var(--rv-radius);
+  background: var(--rv-bg);
+  color: var(--rv-fg);
 }
 
-.findings {
+.card-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem 0.6rem;
 }
 
 .chip {
   display: inline-block;
-  background: #fff3e0;
-  color: #d84315;
-  padding: 0.25rem 0.75rem;
-  border-radius: 1rem;
-  font-size: 0.85rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid;
 }
+.chip-ok   { background: rgba(45,122,79,0.12);  color: #1a5c38; border-color: #2d7a4f; }
+.chip-warn { background: rgba(179,92,0,0.12);   color: #7a3e00; border-color: #b35c00; }
+.chip-late { background: rgba(192,57,43,0.12);  color: #8b1a1a; border-color: #c0392b; }
 
 rv-dropzone {
   display: block;
-  border: 2px dashed var(--rv-primary);
-  padding: 2rem;
-  text-align: center;
-  border-radius: 0.5rem;
   margin: 1rem 0;
-  background: rgba(74, 157, 111, 0.05);
-  cursor: pointer;
 }
 
-form label {
-  display: block;
-  margin: 1rem 0 0.5rem;
-}
-
-form select {
-  padding: 0.5rem;
-  border: 1px solid var(--rv-border);
-  border-radius: 0.25rem;
-}
-
-.ltr-section button {
-  display: block;
-  margin: 1rem 0;
+.grave-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
 }
