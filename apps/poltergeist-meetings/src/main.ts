@@ -16,9 +16,6 @@ interface SeriesX extends Series {
 
 const keptSeries = new Set<string>();
 const esc = (v: string) => v.replace(/"/g, "&quot;");
-const fmtDate = (d: string) =>
-  new Intl.DateTimeFormat("en-US", { year:"numeric", month:"short", day:"numeric" })
-    .format(new Date(d.slice(0,10) + "T00:00:00"));
 
 const extractHour = (d: string): number => {
   const tIdx = d.indexOf("T");
@@ -64,8 +61,16 @@ function handleFile(_: string, text: string) {
     }
   }
 
+  // The detector predicts one period after the last expanded instance, which is past the
+  // 8-week window; a meeting "rises" next at its first instance from today on.
+  const upcoming = new Map<string,string>();
+  for (const o of [...rruleOcc, ...detOcc]) {
+    const u = upcoming.get(o.key);
+    if (o.date >= today && (!u || o.date < u)) upcoming.set(o.key, o.date);
+  }
   const tag = (src: SeriesX["source"]) => (s: Series): SeriesX => ({
-    ...s, source:src, startHour:hourMap.get(s.key)??9, durationMins:durMap.get(s.key)??60,
+    ...s, nextDate: upcoming.get(s.key) ?? s.nextDate,
+    source:src, startHour:hourMap.get(s.key)??9, durationMins:durMap.get(s.key)??60,
     annualToll: s.annualToll/60,
   });
   const allSeries = [
@@ -90,7 +95,7 @@ function renderApp(series: SeriesX[], today: string) {
   const graves = series.map(s => {
     const cls = keptSeries.has(s.key) ? "kept" : "";
     return `<rv-grave data-key="${esc(s.key)}" name="${esc(s.label)}"
-      cadence="${s.cadence}" next="${esc(fmtDate(s.nextDate))}"
+      cadence="${s.cadence}" next="${esc(s.nextDate.slice(0,10))}"
       toll="${s.annualToll.toFixed(1)}" toll-unit="hrs/yr"
       stability="${s.stability.toFixed(2)}" explain="${esc(s.explain)}"
       class="${cls}"></rv-grave>`;
