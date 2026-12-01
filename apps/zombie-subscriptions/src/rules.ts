@@ -47,7 +47,9 @@ function checkRisenFromTrial(series: Series): Finding | null {
     if (series.amounts[i] >= first * 3) {
       return {
         rule: "risen-from-trial",
-        message: `Rose from a free trial on ${series.dates[i]}`,
+        message: `Rose from a free trial on ${new Intl.DateTimeFormat("en-US",
+          { month: "short", day: "numeric", year: "numeric" })
+          .format(new Date(series.dates[i] + "T00:00:00"))}`,
       };
     }
   }

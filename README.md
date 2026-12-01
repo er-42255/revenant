@@ -12,11 +12,11 @@ REVENANT helps you spot the pattern. Drop a CSV or iCalendar file, and the skele
 
 ## Three apps, one skeleton
 
-**Zombie Subscriptions** (`apps/zombie-subscriptions`, 340 lines): bank statement CSV → every repeating charge as a grave with its rhythm, next charge and yearly cost at the latest price. Findings sit inside the card: price creep, a free trial that became a bill, one service under two names. *Lay to rest* = cancellation checklist and a reminder three days before the next charge.
+**Zombie Subscriptions** (`apps/zombie-subscriptions`, 343 lines): bank statement CSV → every repeating charge as a grave with its rhythm, next charge and yearly cost at the latest price. Findings sit inside the card: price creep, a free trial that became a bill, one service under two names. *Lay to rest* = cancellation checklist and a reminder three days before the next charge.
 
 **Poltergeist Meetings** (`apps/poltergeist-meetings`, 317 lines): iCalendar export → a haunted week (days × working hours) where overlapping series rattle, an 8-week load chart, and hours per year per series. *Lay to rest* = three draft messages: end the series, move it to every other week (saves half), or make it optional.
 
-**Wraith Refills** (`apps/wraith-refills`, 146 lines): pharmacy CSV → when each medication runs out, days of supply left, late and early refills. *Refill reminder* = a short checklist and a reminder five days before run-out. Sample medicines are fictional. Not medical advice. How Kiro built it from the kit, including what went wrong, is in `docs/third-app-run.md`.
+**Wraith Refills** (`apps/wraith-refills`, 144 lines): pharmacy CSV → when each medication runs out, days of supply left, late and early refills. *Refill reminder* = a short checklist and a reminder five days before run-out. Sample medicines are fictional. Not medical advice. How Kiro built it from the kit, including what went wrong, is in `docs/third-app-run.md`.
 
 Line counts are non-blank TypeScript lines in each app's `src/`, checked by `npm run lint`.
 

@@ -31,5 +31,6 @@ The session then ended with a Kiro server error ("server shut down unexpectedly"
 | 03:06 | `796f263` | Kiro | sample relative to today, days left, status chips, contrast, CSP | 147 |
 | 04:56 | `b525f75` | by hand | days-left value, `getElementById`, three-medication sample | 149 |
 | 12-01 | `3ee84bd` | by hand | fictional medicine names, six-fill sample with one late and one early refill, findings inside the card, "Refill reminder" wording, kit theming | 146 |
+| 12-01 | this commit | by hand | late/early refills counted with the skeleton's `diffDays` instead of raw `Date` arithmetic | 144 |
 
 Line counts are non-blank TypeScript lines in `apps/wraith-refills/src/`, as `npm run lint` counts them.

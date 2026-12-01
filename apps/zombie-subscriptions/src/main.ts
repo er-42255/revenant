@@ -144,7 +144,8 @@ function showCrypt() {
   }).join("");
 
   const today = new Date().toISOString().slice(0,10);
-  const rChips = visible.filter(s => !state.kept.has(s.key)&&s.nextDate>today).slice(0,4)
+  const rChips = visible.filter(s => !state.kept.has(s.key)&&s.nextDate>today)
+    .sort((a,b) => a.nextDate.localeCompare(b.nextDate)).slice(0,4)
     .map(s=>`<rv-rising date="${esc(s.nextDate)}" label="${esc(s.label)}"></rv-rising>`).join("");
 
   main.innerHTML = `

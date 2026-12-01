@@ -14,7 +14,7 @@ A skeleton for apps that find **what keeps coming back**: recurring charges, rec
 
 Money and time, CSV and ICS, a bank and a calendar: two different apps from one skeleton, with **two different main views**. Zombie Subscriptions is a graveyard of cards. Poltergeist Meetings is a haunted week grid, seven days by twenty-four hours, where recurring meetings rattle in their time slots.
 
-**The kit is proven, not promised.** A third micro-app, **Wraith Refills** (medication refill timing from a pharmacy history CSV), is specified and built by Kiro from `skeleton/kiro-kit` alone, in one recorded headless session. It is capped at 150 non-blank lines, and the run log, its duration and the line count are committed in `docs/third-app-run.md`.
+**The kit is tested, not just promised.** A third micro-app, **Wraith Refills** (medication refill timing from a pharmacy history CSV), is specified and built by Kiro from `skeleton/kiro-kit` and a five-line brief. It is capped at 150 non-blank lines. `docs/third-app-run.md` records the run from git history, including that the first session left 312 lines and that later Kiro sessions and hand fixes brought it under the cap. (Updated by hand on 2026-12-01; the original line promised one session from the kit alone.)
 
 ## Why it matters (sourced)
 C+R Research surveyed 1,000 US consumers (22 April – 2 May 2022). They first estimated their monthly subscription spending at $86 on average. When they itemised it, the figure was $219. In the same survey, 42% said they had stopped using a subscription but forgot they were still paying for it. (https://www.crresearch.com/blog/subscription-service-statistics-and-costs/). These are the only statistics the apps and README may quote about subscriptions.

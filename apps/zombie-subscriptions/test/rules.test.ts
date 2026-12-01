@@ -64,7 +64,7 @@ describe("rules", () => {
       const findings = rules(series, [series]);
       const risen = findings.find((f) => f.rule === "risen-from-trial");
       expect(risen).toBeDefined();
-      expect(risen?.message).toContain("2026-02-01");
+      expect(risen?.message).toContain("Feb 1, 2026");
     });
 
     it("should not raise if first > 1.00", () => {
