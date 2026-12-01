@@ -21,50 +21,35 @@ interface SeriesWithSource extends Series {
 
 const keptSeries = new Set<string>();
 
-/** Extract hour from an ICS date string like "2026-01-05 10:00" or "2026-01-05". */
-function extractHour(dtstart: string): number {
-  if (!dtstart) return 9;
-  // "YYYY-MM-DD HH:MM" or "YYYY-MM-DDTHH:MM"
-  const sep = dtstart.indexOf(" ") !== -1 ? " " : "T";
-  const timePart = dtstart.split(sep)[1];
-  if (!timePart) return 9;
-  const hh = parseInt(timePart.slice(0, 2), 10);
-  return isNaN(hh) ? 9 : hh;
-}
+/** Extract hour (0–23) from "YYYY-MM-DD HH:MM" or "YYYY-MM-DDTHH:MM"; defaults to 9. */
+const extractHour = (d: string): number => {
+  const t = d.split(/[ T]/)[1];
+  const h = t ? parseInt(t.slice(0, 2), 10) : NaN;
+  return isNaN(h) ? 9 : h;
+};
 
-/** Compute duration in minutes from two ICS date strings. */
-function computeDuration(dtstart: string, dtend: string): number {
-  // Replace space separator with T so Date can parse it
-  const s = new Date(dtstart.replace(" ", "T") + "Z").getTime();
-  const e = new Date(dtend.replace(" ", "T") + "Z").getTime();
-  if (isNaN(s) || isNaN(e)) return 60;
-  return Math.max(1, Math.round((e - s) / 60000));
-}
+/** Duration in minutes between two ICS datetime strings; falls back to 60. */
+const computeDuration = (s: string, e: string): number => {
+  const ms = new Date(s.replace(" ", "T") + "Z").getTime();
+  const me = new Date(e.replace(" ", "T") + "Z").getTime();
+  return isNaN(ms) || isNaN(me) ? 60 : Math.max(1, Math.round((me - ms) / 60000));
+};
 
 function handleFile(_: string, text: string) {
   const events = parseIcs(text);
   const today = new Date().toISOString().slice(0, 10);
   const from = addDays(today, -365);
   const to = addDays(today, 56);
-
-  // Map normalised key → start hour (from the event's original dtstart)
   const hourMap = new Map<string, number>();
-
   const rruleOcc: Occurrence[] = [];
   const detectedOcc: Occurrence[] = [];
 
   for (const ev of events) {
     if (ev.allDay || !ev.summary) continue;
-
     let dur = ev.duration || 60;
-    if (ev.dtstart && ev.dtend) {
-      dur = computeDuration(ev.dtstart, ev.dtend);
-    }
-
+    if (ev.dtstart && ev.dtend) dur = computeDuration(ev.dtstart, ev.dtend);
     const key = normalize(ev.summary);
-    if (!hourMap.has(key)) {
-      hourMap.set(key, extractHour(ev.dtstart ?? ""));
-    }
+    if (!hourMap.has(key)) hourMap.set(key, extractHour(ev.dtstart ?? ""));
 
     if (ev.rrule) {
       const dateOnlyStart = ev.dtstart ? ev.dtstart.slice(0, 10) : ev.dtstart;
@@ -96,25 +81,18 @@ function handleFile(_: string, text: string) {
   const rruleSeries = detectAll(groupBy(rruleOcc), normalize).series;
   const detectedSeries = detectAll(groupBy(detectedOcc), normalize).series;
 
-  const allSeries: SeriesWithSource[] = [
-    ...rruleSeries.map((s) => ({
-      ...s,
-      source: "from RRULE" as const,
-      startHour: hourMap.get(s.key) ?? 9,
-    })),
-    ...detectedSeries.map((s) => ({
-      ...s,
-      source: "detected from repeats" as const,
-      startHour: hourMap.get(s.key) ?? 9,
-    })),
-  ];
+  const tag = (src: SeriesWithSource["source"]) => (s: Series): SeriesWithSource => ({
+    ...s,
+    source: src,
+    startHour: hourMap.get(s.key) ?? 9,
+    annualToll: s.annualToll / 60, // skeleton returns minutes; convert to hours
+  });
 
-  // annualToll from skeleton is in minutes; convert to hours for display
-  for (const s of allSeries) {
-    s.annualToll = s.annualToll / 60;
-  }
+  const allSeries = [
+    ...rruleSeries.map(tag("from RRULE")),
+    ...detectedSeries.map(tag("detected from repeats")),
+  ].sort((a, b) => b.annualToll - a.annualToll);
 
-  allSeries.sort((a, b) => b.annualToll - a.annualToll);
   renderApp(allSeries, today);
 }
 
